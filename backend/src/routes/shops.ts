@@ -5,6 +5,7 @@ import Shop from '../models/Shop';
 import { validateRequest } from '../middleware/validation';
 import { authMiddleware } from '../middleware/auth';
 import logger from '../utils/logger';
+import { AuthenticatedRequest } from '../types';
 
 const router = Router();
 
@@ -118,8 +119,17 @@ router.get('/', authMiddleware, async (req: Request, res: Response): Promise<voi
 });
 
 // PATCH /api/shops/:id - Update shop
-router.patch('/:id', authMiddleware, async (req: Request, res: Response): Promise<void> => {
+router.patch('/:id', authMiddleware, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
+    // Only super admins can update shops
+    if (!req.isSuperAdmin) {
+      res.status(403).json({
+        success: false,
+        message: 'Forbidden: Only super admins can update shops',
+      });
+      return;
+    }
+
     const updates = req.body;
 
     // Prevent updating apiKey directly
@@ -151,8 +161,17 @@ router.patch('/:id', authMiddleware, async (req: Request, res: Response): Promis
 });
 
 // DELETE /api/shops/:id - Delete shop
-router.delete('/:id', authMiddleware, async (req: Request, res: Response): Promise<void> => {
+router.delete('/:id', authMiddleware, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
+    // Only super admins can delete shops
+    if (!req.isSuperAdmin) {
+      res.status(403).json({
+        success: false,
+        message: 'Forbidden: Only super admins can delete shops',
+      });
+      return;
+    }
+
     const shop = await Shop.findByIdAndDelete(req.params.id);
 
     if (!shop) {

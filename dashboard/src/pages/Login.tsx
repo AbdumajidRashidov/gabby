@@ -68,7 +68,7 @@ export function Login() {
         const superAdminApiKey = 'SUPER_ADMIN_SECRET_KEY_2024';
         login(superAdminApiKey, 'super_admin');
         toast.success('Logged in as Super Admin');
-        navigate('/');
+        navigate('/super-admin');
       } else {
         toast.error('Invalid admin credentials');
       }

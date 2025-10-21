@@ -13,8 +13,18 @@ import { Settings } from './pages/Settings';
 import { CallLogs } from './pages/CallLogs';
 import { NotFound } from './pages/NotFound';
 
+// Super Admin Pages
+import { SuperAdminDashboard } from './pages/SuperAdminDashboard';
+import { SuperAdminAnalytics } from './pages/SuperAdminAnalytics';
+import { SuperAdminShops } from './pages/SuperAdminShops';
+import { SuperAdminOrders } from './pages/SuperAdminOrders';
+import { SuperAdminCallLogs } from './pages/SuperAdminCallLogs';
+import { SystemMonitoring } from './pages/SystemMonitoring';
+import { AdminSettings } from './pages/AdminSettings';
+
 // Layout
 import { Layout } from './components/layout/Layout';
+import { SuperAdminLayout } from './components/layout/SuperAdminLayout';
 
 // Context
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -104,6 +114,25 @@ export default function App() {
               <Route path="call-logs" element={<CallLogs />} />
               <Route path="settings" element={<Settings />} />
             </Route>
+
+            {/* Super Admin Routes */}
+            <Route
+              path="/super-admin"
+              element={
+                <SuperAdminRoute>
+                  <SuperAdminLayout />
+                </SuperAdminRoute>
+              }
+            >
+              <Route index element={<SuperAdminDashboard />} />
+              <Route path="shops" element={<SuperAdminShops />} />
+              <Route path="analytics" element={<SuperAdminAnalytics />} />
+              <Route path="orders" element={<SuperAdminOrders />} />
+              <Route path="call-logs" element={<SuperAdminCallLogs />} />
+              <Route path="monitoring" element={<SystemMonitoring />} />
+              <Route path="settings" element={<AdminSettings />} />
+            </Route>
+
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

@@ -13,6 +13,7 @@ import shopsRouter from './routes/shops';
 import menuRouter from './routes/menu';
 import postcodeRouter from './routes/postcode';
 import webhooksRouter from './routes/webhooks';
+import adminRouter from './routes/admin';
 import { errorHandler } from './middleware/errorHandler';
 import { orderQueue, printQueue, smsQueue } from './queues';
 import logger from './utils/logger';
@@ -65,10 +66,11 @@ app.use('/api/orders', ordersRouter);
 app.use('/api/shops', shopsRouter);
 app.use('/api/menu', menuRouter);
 app.use('/api/postcode', postcodeRouter);
+app.use('/api/admin', adminRouter);
 app.use('/webhooks', webhooksRouter);
 
 // Root endpoint
-app.get('/', (req, res) => {
+app.get('/', (_req, res) => {
   res.json({
     name: 'Pizza Order Voice Agent API',
     version: '1.0.0',
