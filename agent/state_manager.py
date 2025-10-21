@@ -119,6 +119,18 @@ class OrderStateManager:
     def set_delivery_postcode(self, postcode: str) -> None:
         """Store validated postcode"""
         state = self.get_state()
+
+        # Handle empty state gracefully
+        if not state:
+            logger.warning("empty_state_cannot_set_postcode", postcode=postcode)
+            return
+
+        # Ensure customer structure exists
+        if "customer" not in state:
+            state["customer"] = {}
+        if "address" not in state["customer"]:
+            state["customer"]["address"] = {}
+
         state["customer"]["address"]["postcode"] = postcode
         self.redis_client.setex(
             self.state_key,

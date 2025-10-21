@@ -16,9 +16,24 @@ async def validate_postcode_impl(
     """Validate UK postcode for delivery"""
     try:
         postcode = args.get("postcode", "").strip()
+
+        # Extract shop_id - handle both ObjectId and string formats
         shop_id = shop_config.get("_id") or shop_config.get("id")
+        if isinstance(shop_id, dict):
+            # If it's an ObjectId object like {"$oid": "..."}, extract the string
+            shop_id = shop_id.get("$oid") or str(shop_id)
+        elif shop_id:
+            shop_id = str(shop_id)
 
         logger.info("validating_postcode", postcode=postcode, shop_id=shop_id)
+
+        # Validate we have a shop_id
+        if not shop_id:
+            logger.error("no_shop_id_found", shop_config=shop_config)
+            return {
+                "valid": False,
+                "message": "Sorry, I'm having trouble processing your postcode right now. Would you like to collect instead?"
+            }
 
         # Call backend API
         async with session.post(
@@ -29,10 +44,14 @@ async def validate_postcode_impl(
 
             if result.get("valid"):
                 # Update state with validated postcode
-                state_manager.set_delivery_postcode(result.get("postcode"))
-                state_manager.update_state({
-                    "delivery_fee": result.get("deliveryFee", 2.50)
-                })
+                try:
+                    state_manager.set_delivery_postcode(result.get("postcode"))
+                    state_manager.update_state({
+                        "delivery_fee": result.get("deliveryFee", 2.50)
+                    })
+                except Exception as state_error:
+                    logger.warning("failed_to_update_state", error=str(state_error))
+                    # Continue anyway - the validation was successful
 
             logger.info("postcode_validated", result=result)
             return result
@@ -136,7 +155,13 @@ async def calculate_total_impl(
                 "total": 0
             }
 
+        # Extract shop_id - handle both ObjectId and string formats
         shop_id = shop_config.get("_id") or shop_config.get("id")
+        if isinstance(shop_id, dict):
+            shop_id = shop_id.get("$oid") or str(shop_id)
+        elif shop_id:
+            shop_id = str(shop_id)
+
         state = state_manager.get_state()
         order_type = state.get("order_type", "collection")
 
@@ -264,7 +289,13 @@ async def submit_order_impl(
     """Submit completed order to backend"""
     try:
         order_data = args.get("order_data", {})
+
+        # Extract shop_id - handle both ObjectId and string formats
         shop_id = shop_config.get("_id") or shop_config.get("id")
+        if isinstance(shop_id, dict):
+            shop_id = shop_id.get("$oid") or str(shop_id)
+        elif shop_id:
+            shop_id = str(shop_id)
 
         # Get full state for complete order (might be empty in console mode)
         state = state_manager.get_state() or {}

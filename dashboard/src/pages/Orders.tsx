@@ -1,10 +1,20 @@
-import { useOrders } from '@/hooks/useOrders';
+import { useOrders, useUpdateOrderStatus } from '@/hooks/useOrders';
 import { Card } from '@/components/ui/Card';
 import { formatCurrency, formatOrderNumber, getRelativeTime } from '@/utils/formatters';
-import { Truck, Store, ShoppingBag } from 'lucide-react';
+import { Truck, Store, ShoppingBag, ChevronDown } from 'lucide-react';
+import { useState } from 'react';
+
+const statusOptions = [
+  { value: 'pending', label: 'Pending', bg: 'bg-yellow-100', text: 'text-yellow-800' },
+  { value: 'confirmed', label: 'Confirmed', bg: 'bg-blue-100', text: 'text-blue-800' },
+  { value: 'preparing', label: 'Preparing', bg: 'bg-purple-100', text: 'text-purple-800' },
+  { value: 'ready', label: 'Ready', bg: 'bg-green-100', text: 'text-green-800' },
+  { value: 'delivered', label: 'Delivered', bg: 'bg-green-600', text: 'text-white' },
+];
 
 export function Orders() {
   const { data: orders, isLoading } = useOrders();
+  const updateStatus = useUpdateOrderStatus();
 
   if (isLoading) {
     return (
@@ -48,16 +58,28 @@ export function Orders() {
                     <div className="text-gray-600 text-sm mt-1">{order.customerName}</div>
                     <div className="text-gray-500 text-xs">{order.customerPhone}</div>
                   </div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                    order.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                    order.status === 'confirmed' ? 'bg-blue-100 text-blue-800' :
-                    order.status === 'preparing' ? 'bg-purple-100 text-purple-800' :
-                    order.status === 'ready' ? 'bg-green-100 text-green-800' :
-                    order.status === 'delivered' ? 'bg-green-600 text-white' :
-                    'bg-gray-100 text-gray-800'
-                  }`}>
-                    {order.status.replace('_', ' ')}
-                  </span>
+                  <div className="relative">
+                    <select
+                      value={order.status}
+                      onChange={(e) => updateStatus.mutate({ id: order._id, status: e.target.value })}
+                      className={`appearance-none px-3 py-1 pr-8 rounded-full text-xs font-medium cursor-pointer focus:outline-none focus:ring-0 focus:border-transparent ${
+                        statusOptions.find(s => s.value === order.status)?.bg || 'bg-gray-100'
+                      } ${
+                        statusOptions.find(s => s.value === order.status)?.text || 'text-gray-800'
+                      }`}
+                    >
+                      {statusOptions.map((status) => (
+                        <option 
+                          key={status.value} 
+                          value={status.value}
+                          className="bg-white text-gray-900"
+                        >
+                          {status.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-3 h-3 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
 
                 {/* Order Type */}

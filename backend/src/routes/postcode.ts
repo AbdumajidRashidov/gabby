@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
+import mongoose from 'mongoose';
 import Shop from '../models/Shop';
 import { validatePostcodeFormat, normalizePostcode, getPostcodePrefix } from '../services/postcode';
 import { validateRequest } from '../middleware/validation';
@@ -31,6 +32,16 @@ router.post(
 
       // Normalize postcode
       const normalized = normalizePostcode(postcode);
+
+      // Validate shopId is a valid MongoDB ObjectId
+      if (!mongoose.Types.ObjectId.isValid(shopId)) {
+        logger.error('Invalid shopId format', { shopId });
+        res.status(400).json({
+          success: false,
+          message: 'Invalid shop ID format',
+        });
+        return;
+      }
 
       // Fetch shop
       const shop = await Shop.findById(shopId);
