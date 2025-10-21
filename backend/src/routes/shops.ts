@@ -121,11 +121,11 @@ router.get('/', authMiddleware, async (req: Request, res: Response): Promise<voi
 // PATCH /api/shops/:id - Update shop
 router.patch('/:id', authMiddleware, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    // Only super admins can update shops
-    if (!req.isSuperAdmin) {
+    // Shop owners can only update their own shop
+    if (!req.isSuperAdmin && req.shop?._id?.toString() !== req.params.id) {
       res.status(403).json({
         success: false,
-        message: 'Forbidden: Only super admins can update shops',
+        message: 'Forbidden: You can only update your own shop',
       });
       return;
     }
@@ -145,7 +145,7 @@ router.patch('/:id', authMiddleware, async (req: AuthenticatedRequest, res: Resp
       return;
     }
 
-    logger.info('Shop updated', { shopId: shop._id });
+    logger.info('Shop updated', { shopId: shop._id, isSuperAdmin: req.isSuperAdmin });
 
     res.json({
       success: true,
