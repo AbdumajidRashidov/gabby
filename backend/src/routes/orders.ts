@@ -13,7 +13,7 @@ const router = Router();
 const createOrderSchema = z.object({
   shopId: z.string(),
   customerName: z.string().min(1),
-  customerPhone: z.string().regex(/^\+44\d{10}$/),
+  customerPhone: z.string().regex(/^0[127]\d{8,9}$/),
   orderType: z.enum(['delivery', 'collection']),
   items: z.array(
     z.object({

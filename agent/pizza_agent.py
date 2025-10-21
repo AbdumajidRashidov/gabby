@@ -1,3 +1,4 @@
+import os
 import aiohttp
 import structlog
 from typing import Any, Dict
@@ -112,7 +113,7 @@ class PizzaOrderAgent(Agent):
         """Calculate the total price including deals, discounts, and delivery fees.
 
         Args:
-            items: Array of order items with name, size, quantity, price. Each item should be an object with fields: name, size (optional), quantity, price
+            items: Array of order items. Each item should include: name (string), quantity (number), and optionally size (string) and price (number). If price is not provided, it will be looked up from the menu automatically.
         """
         session = await self._get_http_session()
         result = await calculate_total_impl(
@@ -233,20 +234,49 @@ async def entrypoint(ctx: JobContext):
 
     # Fetch shop configuration from backend
     async with aiohttp.ClientSession() as temp_session:
-        try:
-            async with temp_session.get(f"{config.backend_url}/api/shops/{shop_id}") as response:
-                if response.status == 200:
-                    shop_config = await response.json()
-                else:
-                    logger.warning("failed_to_fetch_shop", status=response.status)
-                    shop_config = {
-                        "name": "Pizza Shop",
-                        "menu": [],
-                        "deliveryAreas": [],
-                        "settings": {}
-                    }
-        except Exception as e:
-            logger.error("failed_to_fetch_shop", error=str(e))
+        # If no shop_id (console mode), use fallback logic
+        if not shop_id:
+            logger.warning("no_shop_id_found", message="Using fallback for console/test mode")
+
+            # Try to use TEST_SHOP_ID from environment
+            shop_id = os.getenv("TEST_SHOP_ID")
+
+            if shop_id:
+                logger.info("using_test_shop_id", shop_id=shop_id)
+            else:
+                # Try to fetch first available shop from backend
+                try:
+                    async with temp_session.get(f"{config.backend_url}/api/shops") as response:
+                        if response.status == 200:
+                            data = await response.json()
+                            shops = data.get("shops", [])
+                            if shops and len(shops) > 0:
+                                shop_id = str(shops[0].get("_id"))
+                                logger.info("using_first_available_shop", shop_id=shop_id, shop_name=shops[0].get("name"))
+                            else:
+                                logger.warning("no_shops_found", message="No shops in database")
+                        else:
+                            logger.warning("failed_to_list_shops", status=response.status)
+                except Exception as e:
+                    logger.error("failed_to_fetch_shops_list", error=str(e))
+
+        # Fetch the actual shop configuration
+        shop_config = None
+        if shop_id:
+            try:
+                async with temp_session.get(f"{config.backend_url}/api/shops/{shop_id}") as response:
+                    if response.status == 200:
+                        response_data = await response.json()
+                        shop_config = response_data.get("shop", response_data)
+                        logger.info("shop_config_loaded", shop_id=shop_id, shop_name=shop_config.get("name"))
+                    else:
+                        logger.warning("failed_to_fetch_shop", status=response.status, shop_id=shop_id)
+            except Exception as e:
+                logger.error("failed_to_fetch_shop", error=str(e), shop_id=shop_id)
+
+        # Use fallback config if shop not found
+        if not shop_config:
+            logger.warning("using_fallback_config", message="No valid shop found, using default config")
             shop_config = {
                 "name": "Pizza Shop",
                 "menu": [],

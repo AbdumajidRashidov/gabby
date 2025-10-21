@@ -48,7 +48,7 @@ const orderSchema = new Schema<IOrder>(
     customerPhone: {
       type: String,
       required: true,
-      match: /^\+44\d{10}$/,
+      match: /^0[127]\d{8,9}$/,
     },
     orderType: {
       type: String,

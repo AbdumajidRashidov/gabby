@@ -48,8 +48,8 @@ async def validate_postcode_impl(
 async def check_item_availability_impl(
     args: Dict[str, Any],
     shop_config: Dict[str, Any],
-    state_manager: OrderStateManager,
-    session: aiohttp.ClientSession
+    _state_manager: OrderStateManager,
+    _session: aiohttp.ClientSession
 ) -> Dict[str, Any]:
     """Check if menu item exists and get price"""
     try:
@@ -142,11 +142,62 @@ async def calculate_total_impl(
 
         logger.info("calculating_total", items_count=len(items), order_type=order_type)
 
-        # Call backend API
+        # Auto-lookup missing prices from menu
+        menu = shop_config.get("menu", [])
+        processed_items = []
+
+        for item in items:
+            # If item is missing 'name' or 'price', try to enrich it
+            item_name = item.get("name") or item.get("item_name", "")
+            size = item.get("size", "").lower().strip() if item.get("size") else None
+            quantity = item.get("quantity", 1)
+            price = item.get("price")
+
+            # If price is missing, look it up from menu
+            if price is None and item_name:
+                logger.info("looking_up_price", item_name=item_name, size=size)
+
+                for menu_item in menu:
+                    if item_name.lower() in menu_item.get("name", "").lower():
+                        sizes = menu_item.get("sizes", {})
+
+                        if sizes and size:
+                            # Find the size (case-insensitive)
+                            for size_key, size_price in sizes.items():
+                                if size.lower() == size_key.lower():
+                                    price = size_price
+                                    item_name = menu_item["name"]  # Use canonical name
+                                    break
+                        elif not sizes:
+                            # No size variants
+                            price = menu_item.get("price", 0)
+                            item_name = menu_item["name"]
+
+                        if price is not None:
+                            break
+
+                if price is None:
+                    logger.warning("price_not_found", item_name=item_name, size=size)
+                    # Return error asking LLM to check availability first
+                    return {
+                        "error": True,
+                        "message": f"I need to verify the price for {item_name}. Let me check that for you.",
+                        "subtotal": 0,
+                        "total": 0
+                    }
+
+            processed_items.append({
+                "name": item_name,
+                "size": size.capitalize() if size else None,
+                "quantity": quantity,
+                "price": price
+            })
+
+        # Call backend API with processed items
         async with session.post(
             f"{config.backend_url}/api/orders/calculate",
             json={
-                "items": items,
+                "items": processed_items,
                 "shopId": shop_id,
                 "orderType": order_type
             }
@@ -164,15 +215,44 @@ async def calculate_total_impl(
 
     except Exception as e:
         logger.error("total_calculation_error", error=str(e))
-        # Fallback calculation
-        subtotal = sum(item.get("price", 0) * item.get("quantity", 1) for item in items)
-        return {
-            "subtotal": subtotal,
-            "discount": 0,
-            "deliveryFee": 0,
-            "total": subtotal,
-            "message": f"Your total is £{subtotal:.2f}"
-        }
+        # Try to calculate from processed_items if available
+        try:
+            items_to_use = processed_items if 'processed_items' in locals() else items
+            subtotal = sum(item.get("price", 0) * item.get("quantity", 1) for item in items_to_use)
+            return {
+                "subtotal": subtotal,
+                "discount": 0,
+                "deliveryFee": 0,
+                "total": subtotal,
+                "message": f"Your total is £{subtotal:.2f}"
+            }
+        except:
+            return {
+                "error": True,
+                "message": "I'm having trouble calculating the total. Let me check those items again.",
+                "subtotal": 0,
+                "total": 0
+            }
+
+
+def format_uk_phone(phone: str) -> str:
+    """Format UK phone number to backend format: 0XXXXXXXXXX (no spaces, no +44)"""
+    import re
+
+    # Remove all non-digit characters and spaces
+    digits = re.sub(r'\D', '', phone)
+
+    # Remove +44 prefix if present and add leading 0
+    if digits.startswith('44'):
+        digits = '0' + digits[2:]  # Replace 44 with 0
+
+    # Ensure we have a leading 0
+    if not digits.startswith('0'):
+        digits = '0' + digits
+
+    # Return digits only, no spaces or formatting
+    # Valid UK numbers: 07XXXXXXXXX (11 digits mobile) or 01/02XXXXXXXXX (10-11 digits landline)
+    return digits
 
 
 async def submit_order_impl(
@@ -189,11 +269,18 @@ async def submit_order_impl(
         # Get full state for complete order (might be empty in console mode)
         state = state_manager.get_state() or {}
 
+        # Format phone number to UK standard
+        raw_phone = order_data.get("customer_phone", "")
+        formatted_phone = format_uk_phone(raw_phone)
+
+        if raw_phone != formatted_phone:
+            logger.info("phone_formatted", original=raw_phone, formatted=formatted_phone)
+
         # Build complete order payload with fallbacks
         payload = {
             "shopId": shop_id,
             "customerName": order_data.get("customer_name"),
-            "customerPhone": order_data.get("customer_phone"),
+            "customerPhone": formatted_phone,
             "orderType": order_data.get("order_type", "collection"),
             "items": order_data.get("items", []),
             "total": order_data.get("total", 0),
@@ -211,6 +298,15 @@ async def submit_order_impl(
             return {
                 "success": False,
                 "message": "I need your phone number to complete the order. What's your phone number?"
+            }
+
+        # Validate phone number format (UK mobile should be 11 digits, landline 10-11)
+        import re
+        phone_digits = re.sub(r'\D', '', raw_phone)
+        if len(phone_digits) < 10 or len(phone_digits) > 11:
+            return {
+                "success": False,
+                "message": f"I have {len(phone_digits)} digits for your phone number, but UK numbers should be 10 or 11 digits. Could you please repeat your phone number?"
             }
 
         if not payload["items"]:
@@ -254,6 +350,16 @@ async def submit_order_impl(
                 }
             else:
                 logger.error("order_submission_failed", result=result)
+
+                # Check if it's a phone validation error
+                errors = result.get("errors", [])
+                for error in errors:
+                    if "customerPhone" in error.get("path", []):
+                        return {
+                            "success": False,
+                            "message": f"There seems to be an issue with the phone number format. The number I have is {formatted_phone}. Could you please confirm your phone number again?"
+                        }
+
                 return {
                     "success": False,
                     "message": "Sorry, there was a problem placing your order. Let me transfer you to someone who can help."
@@ -269,9 +375,9 @@ async def submit_order_impl(
 
 async def transfer_to_human_impl(
     args: Dict[str, Any],
-    shop_config: Dict[str, Any],
+    _shop_config: Dict[str, Any],
     state_manager: OrderStateManager,
-    session: aiohttp.ClientSession
+    _session: aiohttp.ClientSession
 ) -> Dict[str, Any]:
     """Transfer call to human staff member"""
     try:
