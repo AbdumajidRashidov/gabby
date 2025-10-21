@@ -1,0 +1,177 @@
+╔════════════════════════════════════════════════════════════════╗
+║                                                                ║
+║          PIZZA ORDER VOICE AGENT SYSTEM - COMPLETE            ║
+║                                                                ║
+║  A production-ready AI voice agent for UK pizza shops         ║
+║                                                                ║
+╚════════════════════════════════════════════════════════════════╝
+
+WELCOME! Your complete voice ordering system is ready to deploy.
+
+📖 GETTING STARTED - READ THESE FILES IN ORDER:
+================================================
+
+1. README.md
+   • Complete system overview
+   • Architecture explanation
+   • API documentation
+   • Feature list
+
+2. QUICKSTART.md
+   • 5-minute setup guide
+   • Step-by-step instructions
+   • Testing procedures
+
+3. DEPLOYMENT_CHECKLIST.md
+   • Production deployment steps
+   • Security hardening
+   • Monitoring setup
+   • Emergency procedures
+
+4. PROJECT_SUMMARY.md
+   • Technical specifications
+   • Component breakdown
+   • Technology stack details
+
+🚀 QUICK START (3 Commands):
+=============================
+
+1. Configure API keys:
+   cp backend/.env.example backend/.env
+   cp agent/.env.example agent/.env
+   (Edit both .env files with your credentials)
+
+2. Start the system:
+   docker-compose up -d
+
+3. Create your pizza shop:
+   curl -X POST http://localhost:3000/api/shops \
+     -H "Content-Type: application/json" \
+     -d @shop-config.json
+
+Then configure Twilio webhooks and test with a real phone call!
+
+📁 PROJECT STRUCTURE:
+=====================
+
+agent/          → Python voice agent (LiveKit + Gemini + Deepgram + Cartesia)
+backend/        → Node.js API (Express + MongoDB + Redis + Bull queues)
+README.md       → Main documentation
+QUICKSTART.md   → Setup guide
+DEPLOYMENT_CHECKLIST.md → Production guide
+
+🎯 WHAT THIS SYSTEM DOES:
+==========================
+
+✓ Answers phone calls to your pizza shop
+✓ Takes orders in natural British English
+✓ Validates UK postcodes for delivery
+✓ Calculates totals with deals automatically
+✓ Prints order tickets to kitchen printer
+✓ Sends SMS confirmations to customers
+✓ Notifies shop owner of new orders
+✓ Tracks all orders in MongoDB
+✓ Provides queue monitoring dashboard
+
+🔑 API KEYS YOU'LL NEED:
+========================
+
+Required:
+  □ LiveKit (livekit.io)
+  □ Google Gemini API (makersuite.google.com)
+  □ Deepgram (deepgram.com)
+  □ Cartesia (cartesia.ai)
+  □ Twilio (twilio.com)
+
+Optional:
+  □ MongoDB Atlas (for production database)
+  □ Redis Cloud (for production cache)
+
+💰 ESTIMATED MONTHLY COST:
+==========================
+
+For 1000 orders/month: ~£200
+  • Twilio: ~£115
+  • LiveKit: ~£50
+  • AI APIs: ~£35
+  • Databases: Free (using free tiers)
+
+🛠️ TECHNOLOGY STACK:
+=====================
+
+Voice Agent:
+  • Python 3.11
+  • LiveKit Agents SDK
+  • Google Gemini 2.5 Flash
+  • Deepgram (British English STT)
+  • Cartesia (British English TTS)
+
+Backend:
+  • Node.js 20 + TypeScript
+  • Express.js
+  • MongoDB + Mongoose
+  • Redis + Bull (queues)
+  • Twilio (phone/SMS)
+
+✅ PRODUCTION READY FEATURES:
+==============================
+
+✓ Docker containerization
+✓ Environment-based configuration
+✓ Comprehensive error handling
+✓ Winston logging
+✓ Queue retry logic
+✓ API key authentication
+✓ Input validation (Zod)
+✓ Security headers (Helmet)
+✓ Health check endpoint
+✓ Bull Board monitoring dashboard
+✓ Graceful shutdown
+✓ Database indexes
+
+🎤 CONVERSATION FLOW:
+=====================
+
+1. Greeting → "Hello, thanks for calling [Your Shop]!"
+2. Order Taking → "What would you like today?"
+3. Upselling → "Would you like any sides with that?"
+4. Delivery/Collection → "Will this be for delivery or collection?"
+5. Postcode → "What's your postcode?" (validates in real-time)
+6. Confirmation → "Your total is £X.XX"
+7. Customer Details → "Can I get your name and phone number?"
+8. Submission → "Your order number is #1234!"
+9. Closing → "Thanks for your order!"
+
+📊 MONITORING:
+==============
+
+After starting, visit:
+  • Health: http://localhost:3000/health
+  • Queue Dashboard: http://localhost:3000/admin/queues
+  • Logs: docker-compose logs -f
+
+📞 TESTING:
+===========
+
+1. Without Phone Call:
+   Use the API to create test orders (see QUICKSTART.md)
+
+2. With Phone Call:
+   Call your Twilio number and speak to the AI agent!
+
+🔧 SUPPORT:
+===========
+
+For help:
+  1. Check README.md for detailed documentation
+  2. Review DEPLOYMENT_CHECKLIST.md for troubleshooting
+  3. Check Docker logs: docker-compose logs -f
+  4. Visit Bull Board: http://localhost:3000/admin/queues
+
+🎉 READY TO GO!
+===============
+
+Your complete pizza ordering voice agent system is ready.
+Read QUICKSTART.md to get started in 5 minutes!
+
+Happy ordering! 🍕

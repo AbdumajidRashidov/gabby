@@ -1,0 +1,286 @@
+import aiohttp
+import structlog
+from typing import Any, Dict
+from livekit.agents import JobContext
+from livekit.agents.llm import function_tool
+from livekit.agents.voice import Agent, AgentSession, RunContext
+from livekit.plugins import deepgram, cartesia, silero, google
+
+from config import config
+from prompts import get_system_prompt
+from state_manager import OrderStateManager
+from tools import (
+    validate_postcode_impl,
+    check_item_availability_impl,
+    calculate_total_impl,
+    submit_order_impl,
+    transfer_to_human_impl
+)
+
+logger = structlog.get_logger()
+
+
+class PizzaOrderAgent(Agent):
+    """Voice agent for taking pizza orders"""
+
+    def __init__(self, shop_config: dict, state_manager: OrderStateManager):
+        self.shop_config = shop_config
+        self.state_manager = state_manager
+        self.http_session = None  # Will be created when needed
+
+        super().__init__(
+            instructions=get_system_prompt(shop_config),
+            stt=deepgram.STT(
+                api_key=config.deepgram_api_key,
+                model=config.deepgram_model,
+                language=config.deepgram_language,
+            ),
+            llm=google.LLM(
+                model=config.gemini_model,
+                api_key=config.gemini_api_key,
+            ),
+            tts=cartesia.TTS(
+                api_key=config.cartesia_api_key,
+                voice=config.cartesia_voice_id,
+                language="en"
+            ),
+            vad=silero.VAD.load()
+        )
+
+    async def _get_http_session(self) -> aiohttp.ClientSession:
+        """Get or create HTTP session"""
+        if self.http_session is None or self.http_session.closed:
+            self.http_session = aiohttp.ClientSession()
+        return self.http_session
+
+    @function_tool()
+    async def validate_postcode(
+        self,
+        _context: RunContext,
+        postcode: str,
+    ) -> Dict[str, Any]:
+        """Validate a UK postcode to check if we deliver to that area.
+
+        Args:
+            postcode: The UK postcode to validate (e.g., SW1A 2AA)
+        """
+        session = await self._get_http_session()
+        result = await validate_postcode_impl(
+            {"postcode": postcode},
+            self.shop_config,
+            self.state_manager,
+            session
+        )
+
+        # Return the result for the LLM to use
+        message = result.get("message", "")
+        if result.get("valid"):
+            message = f"Great! We deliver to {postcode}. The delivery fee is £{result.get('deliveryFee', 2.50):.2f}."
+
+        return result, message
+
+    @function_tool()
+    async def check_item_availability(
+        self,
+        _context: RunContext,
+        item_name: str,
+        size: str = None,
+    ) -> Dict[str, Any]:
+        """Check if a menu item is available and get its price.
+
+        Args:
+            item_name: The name of the menu item (e.g., 'Margherita', 'pepperoni pizza')
+            size: Optional size (e.g., 'small', 'medium', 'large')
+        """
+        session = await self._get_http_session()
+        result = await check_item_availability_impl(
+            {"item_name": item_name, "size": size},
+            self.shop_config,
+            self.state_manager,
+            session
+        )
+
+        message = result.get("message", "")
+        return result, message
+
+    @function_tool()
+    async def calculate_total(
+        self,
+        _context: RunContext,
+        items: list,
+    ) -> Dict[str, Any]:
+        """Calculate the total price including deals, discounts, and delivery fees.
+
+        Args:
+            items: Array of order items with name, size, quantity, price. Each item should be an object with fields: name, size (optional), quantity, price
+        """
+        session = await self._get_http_session()
+        result = await calculate_total_impl(
+            {"items": items},
+            self.shop_config,
+            self.state_manager,
+            session
+        )
+
+        total = result.get("total", 0)
+        message = f"Your total comes to £{total:.2f}"
+
+        if result.get("discount", 0) > 0:
+            message += f" (including a £{result['discount']:.2f} discount)"
+        if result.get("deliveryFee", 0) > 0:
+            message += f" plus £{result['deliveryFee']:.2f} delivery"
+
+        return result, message
+
+    @function_tool()
+    async def submit_order(
+        self,
+        _context: RunContext,
+        customer_name: str,
+        customer_phone: str,
+        order_type: str,
+        items: list,
+        total: float,
+        postcode: str = None,
+        address_line1: str = None,
+        city: str = None,
+        special_instructions: str = None,
+    ) -> Dict[str, Any]:
+        """Submit the completed order to the system.
+
+        Args:
+            customer_name: Customer's full name
+            customer_phone: Customer's phone number
+            order_type: Either 'delivery' or 'collection'
+            items: List of order items (each item should be an object with name, size, quantity, price)
+            total: Total order amount in GBP
+            postcode: Delivery postcode (required for delivery orders)
+            address_line1: Delivery address line 1 (optional)
+            city: Delivery city (optional)
+            special_instructions: Any special instructions for the order (optional)
+        """
+        order_data = {
+            "customer_name": customer_name,
+            "customer_phone": customer_phone,
+            "order_type": order_type,
+            "items": items,
+            "total": total,
+            "postcode": postcode,
+            "address_line1": address_line1,
+            "city": city,
+            "special_instructions": special_instructions
+        }
+
+        session = await self._get_http_session()
+        result = await submit_order_impl(
+            {"order_data": order_data},
+            self.shop_config,
+            self.state_manager,
+            session
+        )
+
+        message = result.get("message", "")
+        if result.get("success"):
+            # Mark order as submitted
+            self.state_manager.update_state({"order_submitted": True})
+
+        return result, message
+
+    @function_tool()
+    async def transfer_to_human(
+        self,
+        _context: RunContext,
+        reason: str,
+    ) -> Dict[str, Any]:
+        """Transfer the call to a human staff member.
+
+        Args:
+            reason: Reason for transfer (e.g., 'customer_request', 'failed_understanding', 'complex_order')
+        """
+        session = await self._get_http_session()
+        result = await transfer_to_human_impl(
+            {"reason": reason},
+            self.shop_config,
+            self.state_manager,
+            session
+        )
+
+        message = result.get("message", "Let me transfer you to one of our team members.")
+        return result, message
+
+    async def on_enter(self):
+        """Called when agent enters the session - greet the customer"""
+        shop_name = self.shop_config.get('name', 'Pizza Shop')
+        await self.session.generate_reply(
+            instructions=f"Greet the customer warmly and introduce yourself as the {shop_name} order assistant. Offer to help them place an order."
+        )
+
+
+async def entrypoint(ctx: JobContext):
+    """Main entry point for the LiveKit voice agent"""
+
+    # Extract shop info from room metadata
+    metadata = ctx.room.metadata
+    shop_id = metadata.get("shopId") if metadata else None
+    call_sid = metadata.get("callSid") if metadata else ctx.room.name
+
+    logger.info(
+        "agent_started",
+        room=ctx.room.name,
+        shop_id=shop_id,
+        call_sid=call_sid
+    )
+
+    # Fetch shop configuration from backend
+    async with aiohttp.ClientSession() as temp_session:
+        try:
+            async with temp_session.get(f"{config.backend_url}/api/shops/{shop_id}") as response:
+                if response.status == 200:
+                    shop_config = await response.json()
+                else:
+                    logger.warning("failed_to_fetch_shop", status=response.status)
+                    shop_config = {
+                        "name": "Pizza Shop",
+                        "menu": [],
+                        "deliveryAreas": [],
+                        "settings": {}
+                    }
+        except Exception as e:
+            logger.error("failed_to_fetch_shop", error=str(e))
+            shop_config = {
+                "name": "Pizza Shop",
+                "menu": [],
+                "deliveryAreas": [],
+                "settings": {}
+            }
+
+    # Initialize state manager
+    state_manager = OrderStateManager(config.redis_url, shop_id)
+    state_manager.initialize(call_sid)
+
+    pizza_agent = None
+    try:
+        # Create agent session
+        agent_session = AgentSession()
+
+        # Create and start the pizza agent
+        pizza_agent = PizzaOrderAgent(
+            shop_config=shop_config,
+            state_manager=state_manager
+        )
+
+        await agent_session.start(
+            agent=pizza_agent,
+            room=ctx.room
+        )
+
+        logger.info("agent_session_started", call_sid=call_sid)
+
+    except Exception as e:
+        logger.error("agent_error", error=str(e), exc_info=True)
+    finally:
+        # Cleanup
+        if pizza_agent and pizza_agent.http_session and not pizza_agent.http_session.closed:
+            await pizza_agent.http_session.close()
+        state_manager.clear_state()
+        logger.info("agent_ended", call_sid=call_sid)

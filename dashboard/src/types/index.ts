@@ -1,0 +1,117 @@
+export interface Shop {
+  _id: string;
+  name: string;
+  phone: string;
+  email: string;
+  ownerMobile: string;
+  menu: MenuItem[];
+  deliveryAreas: string[];
+  openingHours: OpeningHours;
+  printerConfig?: PrinterConfig;
+  posWebhook?: string;
+  settings: ShopSettings;
+  apiKey: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MenuItem {
+  id: string;
+  name: string;
+  description?: string;
+  category: 'pizza' | 'sides' | 'drinks' | 'desserts';
+  sizes?: Record<string, number>;
+  price?: number;
+  available: boolean;
+  imageUrl?: string;
+}
+
+export interface Order {
+  _id: string;
+  orderNumber: number;
+  shopId: string;
+  customerName: string;
+  customerPhone: string;
+  orderType: 'delivery' | 'collection';
+  items: OrderItem[];
+  total: number;
+  status: OrderStatus;
+  specialInstructions?: string;
+  address?: Address;
+  estimatedTime?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OrderItem {
+  menuItemId?: string;
+  name: string;
+  size?: string;
+  quantity: number;
+  price: number;
+  specialInstructions?: string;
+}
+
+export interface Address {
+  line1?: string;
+  line2?: string;
+  city?: string;
+  postcode?: string;
+}
+
+export type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'preparing'
+  | 'ready'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'cancelled';
+
+export interface OpeningHours {
+  [key: string]: DayHours;
+}
+
+export interface DayHours {
+  open: string;
+  close: string;
+  closed: boolean;
+}
+
+export interface ShopSettings {
+  minimumDeliveryOrder: number;
+  deliveryFee: number;
+  estimatedDeliveryTime: number;
+  estimatedCollectionTime: number;
+  acceptingOrders: boolean;
+}
+
+export interface PrinterConfig {
+  type: 'network' | 'usb';
+  host?: string;
+  port?: number;
+  devicePath?: string;
+}
+
+export interface CallLog {
+  _id: string;
+  callSid: string;
+  shopId: string;
+  customerPhone: string;
+  duration?: number;
+  status: string;
+  orderId?: string;
+  transcript?: string;
+  createdAt: string;
+}
+
+export interface Analytics {
+  totalOrders: number;
+  totalRevenue: number;
+  averageOrderValue: number;
+  deliveryOrders: number;
+  collectionOrders: number;
+  popularItems: { name: string; count: number }[];
+  peakHours: { hour: number; orders: number }[];
+  revenueByDay: { date: string; revenue: number }[];
+}

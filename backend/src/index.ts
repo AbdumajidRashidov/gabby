@@ -1,0 +1,135 @@
+import express from 'express';
+import mongoose from 'mongoose';
+import cors from 'cors';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import dotenv from 'dotenv';
+import { createBullBoard } from '@bull-board/api';
+import { BullAdapter } from '@bull-board/api/bullAdapter';
+import { ExpressAdapter } from '@bull-board/express';
+
+import ordersRouter from './routes/orders';
+import shopsRouter from './routes/shops';
+import menuRouter from './routes/menu';
+import postcodeRouter from './routes/postcode';
+import webhooksRouter from './routes/webhooks';
+import { errorHandler } from './middleware/errorHandler';
+import { orderQueue, printQueue, smsQueue } from './queues';
+import logger from './utils/logger';
+
+dotenv.config();
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/pizza_orders';
+
+// Middleware
+app.use(helmet());
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(morgan('combined'));
+
+// Bull Board for queue monitoring
+const serverAdapter = new ExpressAdapter();
+serverAdapter.setBasePath('/admin/queues');
+
+createBullBoard({
+  queues: [new BullAdapter(orderQueue), new BullAdapter(printQueue), new BullAdapter(smsQueue)],
+  serverAdapter: serverAdapter,
+});
+
+app.use('/admin/queues', serverAdapter.getRouter());
+
+// Health check
+app.get('/health', async (req, res) => {
+  try {
+    const mongoStatus = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
+
+    res.json({
+      status: 'ok',
+      timestamp: new Date().toISOString(),
+      mongodb: mongoStatus,
+      uptime: process.uptime(),
+    });
+  } catch (error) {
+    res.status(500).json({
+      status: 'error',
+      message: 'Health check failed',
+    });
+  }
+});
+
+// API Routes
+app.use('/api/orders', ordersRouter);
+app.use('/api/shops', shopsRouter);
+app.use('/api/menu', menuRouter);
+app.use('/api/postcode', postcodeRouter);
+app.use('/webhooks', webhooksRouter);
+
+// Root endpoint
+app.get('/', (req, res) => {
+  res.json({
+    name: 'Pizza Order Voice Agent API',
+    version: '1.0.0',
+    status: 'running',
+  });
+});
+
+// Error handler (must be last)
+app.use(errorHandler);
+
+// Database connection
+async function connectDatabase() {
+  try {
+    await mongoose.connect(MONGODB_URI);
+    logger.info('MongoDB connected', { uri: MONGODB_URI });
+  } catch (error) {
+    logger.error('MongoDB connection error', { error });
+    process.exit(1);
+  }
+}
+
+// Graceful shutdown
+async function gracefulShutdown() {
+  logger.info('Shutting down gracefully...');
+
+  try {
+    await orderQueue.close();
+    await printQueue.close();
+    await smsQueue.close();
+    await mongoose.connection.close();
+    logger.info('All connections closed');
+    process.exit(0);
+  } catch (error) {
+    logger.error('Error during shutdown', { error });
+    process.exit(1);
+  }
+}
+
+process.on('SIGTERM', gracefulShutdown);
+process.on('SIGINT', gracefulShutdown);
+
+// Start server
+async function startServer() {
+  await connectDatabase();
+
+  app.listen(PORT, () => {
+    logger.info('Server started', {
+      port: PORT,
+      environment: process.env.NODE_ENV || 'development',
+    });
+    console.log(`
+╔════════════════════════════════════════╗
+║  Pizza Order Voice Agent API           ║
+║  Running on http://localhost:${PORT}    ║
+║  Bull Board: /admin/queues             ║
+╚════════════════════════════════════════╝
+    `);
+  });
+}
+
+startServer().catch((error) => {
+  logger.error('Failed to start server', { error });
+  process.exit(1);
+});

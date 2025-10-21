@@ -1,0 +1,430 @@
+import { useState, useEffect } from 'react';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { useAuth } from '@/contexts/AuthContext';
+import { useShops, useUpdateShop } from '@/hooks/useShops';
+import { Store, Clock, Printer, DollarSign, MapPin, Phone, Mail, User, Shield } from 'lucide-react';
+import { toast } from 'react-hot-toast';
+
+interface SettingsForm {
+  name: string;
+  phone: string;
+  email: string;
+  ownerMobile: string;
+  deliveryAreas: string;
+  minimumDeliveryOrder: string;
+  deliveryFee: string;
+  estimatedDeliveryTime: string;
+  estimatedCollectionTime: string;
+  acceptingOrders: boolean;
+  printerType: 'network' | 'none' | 'usb';
+  printerHost: string;
+  printerPort: string;
+}
+
+export function Settings() {
+  const { user, isSuperAdmin } = useAuth();
+  const { data: shops, isLoading } = useShops();
+  const updateShopMutation = useUpdateShop();
+
+  const [formData, setFormData] = useState<SettingsForm>({
+    name: '',
+    phone: '',
+    email: '',
+    ownerMobile: '',
+    deliveryAreas: '',
+    minimumDeliveryOrder: '15.00',
+    deliveryFee: '2.50',
+    estimatedDeliveryTime: '45',
+    estimatedCollectionTime: '20',
+    acceptingOrders: true,
+    printerType: 'none',
+    printerHost: '',
+    printerPort: '9100',
+  });
+
+  const currentShop = isSuperAdmin
+    ? shops?.[0]
+    : shops?.find((shop) => shop._id === user?.shopId);
+
+  useEffect(() => {
+    if (currentShop) {
+      setFormData({
+        name: currentShop.name,
+        phone: currentShop.phone,
+        email: currentShop.email,
+        ownerMobile: currentShop.ownerMobile || '',
+        deliveryAreas: currentShop.deliveryAreas.join(', '),
+        minimumDeliveryOrder: currentShop.settings.minimumDeliveryOrder.toString(),
+        deliveryFee: currentShop.settings.deliveryFee.toString(),
+        estimatedDeliveryTime: currentShop.settings.estimatedDeliveryTime.toString(),
+        estimatedCollectionTime: currentShop.settings.estimatedCollectionTime.toString(),
+        acceptingOrders: currentShop.settings.acceptingOrders,
+        printerType: currentShop.printerConfig?.type || 'none',
+        printerHost: currentShop.printerConfig?.host || '',
+        printerPort: currentShop.printerConfig?.port?.toString() || '9100',
+      });
+    }
+  }, [currentShop]);
+
+  if (isLoading) {
+    return (
+      <div className="p-8">
+        <div className="animate-pulse space-y-4">
+          <div className="h-8 bg-gray-200 rounded w-1/4"></div>
+          <div className="h-64 bg-gray-200 rounded"></div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentShop) {
+    return (
+      <div className="p-8">
+        <Card>
+          <div className="text-center py-12 text-gray-500">
+            <Store className="w-16 h-16 mx-auto mb-4 opacity-50" />
+            <p className="text-lg">No shop found</p>
+            <p className="text-sm mt-2">Please contact support</p>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const { name, value, type } = e.target;
+
+    if (type === 'checkbox') {
+      const checked = (e.target as HTMLInputElement).checked;
+      setFormData((prev) => ({ ...prev, [name]: checked }));
+    } else {
+      setFormData((prev) => ({ ...prev, [name]: value }));
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    try {
+      const deliveryAreas = formData.deliveryAreas
+        .split(',')
+        .map((area) => area.trim())
+        .filter(Boolean);
+
+      const updateData = {
+        name: formData.name,
+        phone: formData.phone,
+        email: formData.email,
+        ownerMobile: formData.ownerMobile,
+        deliveryAreas,
+        settings: {
+          minimumDeliveryOrder: parseFloat(formData.minimumDeliveryOrder),
+          deliveryFee: parseFloat(formData.deliveryFee),
+          estimatedDeliveryTime: parseInt(formData.estimatedDeliveryTime),
+          estimatedCollectionTime: parseInt(formData.estimatedCollectionTime),
+          acceptingOrders: formData.acceptingOrders,
+        },
+        printerConfig: formData.printerType === 'network' ? {
+          type: 'network' as const,
+          host: formData.printerHost,
+          port: parseInt(formData.printerPort),
+        } : undefined,
+      };
+
+      await updateShopMutation.mutateAsync({
+        id: currentShop._id,
+        updates: updateData,
+      });
+
+      toast.success('Settings saved successfully!');
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to save settings');
+    }
+  };
+
+  return (
+    <div className="p-8 space-y-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-3xl font-bold text-gray-900">Settings</h1>
+        <p className="text-gray-600 mt-1">Manage your shop configuration</p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Shop Information */}
+        <Card title="Shop Information" subtitle="Basic details about your shop">
+          <div className="space-y-4">
+            <div>
+              <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
+                <Store className="w-4 h-4" />
+                <span>Shop Name</span>
+              </label>
+              <input
+                type="text"
+                name="name"
+                value={formData.name}
+                onChange={handleChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
+                  <Phone className="w-4 h-4" />
+                  <span>Shop Phone</span>
+                </label>
+                <input
+                  type="tel"
+                  name="phone"
+                  value={formData.phone}
+                  onChange={handleChange}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
+                  <Mail className="w-4 h-4" />
+                  <span>Email</span>
+                </label>
+                <input
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
+                <User className="w-4 h-4" />
+                <span>Owner Mobile</span>
+              </label>
+              <input
+                type="tel"
+                name="ownerMobile"
+                value={formData.ownerMobile}
+                onChange={handleChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+              />
+            </div>
+          </div>
+        </Card>
+
+        {/* Delivery Settings */}
+        <Card title="Delivery Settings" subtitle="Configure delivery areas and fees">
+          <div className="space-y-4">
+            <div>
+              <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
+                <MapPin className="w-4 h-4" />
+                <span>Delivery Areas</span>
+              </label>
+              <textarea
+                name="deliveryAreas"
+                value={formData.deliveryAreas}
+                onChange={handleChange}
+                rows={3}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                placeholder="Enter postcodes separated by commas (e.g., SW1A, SW1B, SW2)"
+                required
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                Separate multiple postcodes with commas
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
+                  <DollarSign className="w-4 h-4" />
+                  <span>Minimum Delivery Order</span>
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2.5 text-gray-500">£</span>
+                  <input
+                    type="number"
+                    name="minimumDeliveryOrder"
+                    value={formData.minimumDeliveryOrder}
+                    onChange={handleChange}
+                    step="0.01"
+                    min="0"
+                    className="w-full pl-8 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
+                  <DollarSign className="w-4 h-4" />
+                  <span>Delivery Fee</span>
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2.5 text-gray-500">£</span>
+                  <input
+                    type="number"
+                    name="deliveryFee"
+                    value={formData.deliveryFee}
+                    onChange={handleChange}
+                    step="0.01"
+                    min="0"
+                    className="w-full pl-8 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    required
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
+                  <Clock className="w-4 h-4" />
+                  <span>Estimated Delivery Time (minutes)</span>
+                </label>
+                <input
+                  type="number"
+                  name="estimatedDeliveryTime"
+                  value={formData.estimatedDeliveryTime}
+                  onChange={handleChange}
+                  min="1"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
+                  <Clock className="w-4 h-4" />
+                  <span>Estimated Collection Time (minutes)</span>
+                </label>
+                <input
+                  type="number"
+                  name="estimatedCollectionTime"
+                  value={formData.estimatedCollectionTime}
+                  onChange={handleChange}
+                  min="1"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  required
+                />
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        {/* Printer Settings */}
+        <Card title="Printer Settings" subtitle="Configure receipt printer">
+          <div className="space-y-4">
+            <div>
+              <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
+                <Printer className="w-4 h-4" />
+                <span>Printer Type</span>
+              </label>
+              <select
+                name="printerType"
+                value={formData.printerType}
+                onChange={handleChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                <option value="none">No Printer</option>
+                <option value="network">Network Printer</option>
+              </select>
+            </div>
+
+            {formData.printerType === 'network' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium text-gray-700 mb-1 block">
+                    Printer Host/IP
+                  </label>
+                  <input
+                    type="text"
+                    name="printerHost"
+                    value={formData.printerHost}
+                    onChange={handleChange}
+                    placeholder="192.168.1.100"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium text-gray-700 mb-1 block">
+                    Printer Port
+                  </label>
+                  <input
+                    type="number"
+                    name="printerPort"
+                    value={formData.printerPort}
+                    onChange={handleChange}
+                    placeholder="9100"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    required
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </Card>
+
+        {/* Order Management */}
+        <Card title="Order Management" subtitle="Control order acceptance">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="flex items-center space-x-2">
+                <Shield className="w-5 h-5 text-gray-600" />
+                <span className="font-medium text-gray-900">Accept Orders</span>
+              </div>
+              <p className="text-sm text-gray-600 mt-1">
+                Toggle this to stop accepting new orders temporarily
+              </p>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer">
+              <input
+                type="checkbox"
+                name="acceptingOrders"
+                checked={formData.acceptingOrders}
+                onChange={handleChange}
+                className="sr-only peer"
+              />
+              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+            </label>
+          </div>
+        </Card>
+
+        {/* API Key Display */}
+        <Card title="API Credentials" subtitle="Your shop's API key">
+          <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-700 mb-1">API Key</p>
+                <p className="text-xs text-gray-500">Use this key to authenticate API requests</p>
+              </div>
+              <code className="text-sm bg-white px-3 py-2 rounded border border-gray-300 font-mono">
+                {currentShop.apiKey}
+              </code>
+            </div>
+          </div>
+        </Card>
+
+        {/* Save Button */}
+        <div className="flex justify-end">
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            disabled={updateShopMutation.isPending}
+          >
+            {updateShopMutation.isPending ? 'Saving...' : 'Save Settings'}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}
