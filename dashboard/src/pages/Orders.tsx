@@ -2,7 +2,6 @@ import { useOrders, useUpdateOrderStatus } from '@/hooks/useOrders';
 import { Card } from '@/components/ui/Card';
 import { formatCurrency, formatOrderNumber, getRelativeTime } from '@/utils/formatters';
 import { Truck, Store, ShoppingBag, ChevronDown } from 'lucide-react';
-import { useState } from 'react';
 
 const statusOptions = [
   { value: 'pending', label: 'Pending', bg: 'bg-yellow-100', text: 'text-yellow-800' },
