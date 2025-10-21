@@ -4,6 +4,7 @@ import { Toaster } from 'react-hot-toast';
 
 // Pages
 import { Login } from './pages/Login';
+import { SuperAdminLogin } from './pages/SuperAdminLogin';
 import { Dashboard } from './pages/Dashboard';
 import { Orders } from './pages/Orders';
 import { Shops } from './pages/Shops';
@@ -59,6 +60,27 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function SuperAdminLoginRoute({ children }: { children: React.ReactNode }) {
+  const { isSuperAdmin, isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="p-8">
+        <div className="animate-pulse space-y-4">
+          <div className="h-8 bg-gray-200 rounded w-1/4"></div>
+          <div className="h-32 bg-gray-200 rounded"></div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isAuthenticated && isSuperAdmin) {
+    return <Navigate to="/super-admin" replace />;
+  }
+
+  return <>{children}</>;
+}
+
 function SuperAdminRoute({ children }: { children: React.ReactNode }) {
   const { isSuperAdmin, isAuthenticated, isLoading } = useAuth();
 
@@ -74,7 +96,7 @@ function SuperAdminRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/super/login" replace />;
   }
 
   if (!isSuperAdmin) {
@@ -91,6 +113,14 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route
+              path="/super/login"
+              element={
+                <SuperAdminLoginRoute>
+                  <SuperAdminLogin />
+                </SuperAdminLoginRoute>
+              }
+            />
             <Route
               path="/"
               element={
