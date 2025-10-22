@@ -4,11 +4,30 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
+import { toast } from 'sonner';
+
+// Improved phone validation - accepts various UK formats
+const phoneValidation = z.string()
+  .min(1, 'Phone number is required')
+  .refine((phone) => {
+    // Remove all spaces, dashes, and parentheses
+    const cleaned = phone.replace(/[\s\-()]/g, '');
+
+    // UK phone number patterns:
+    // +44 followed by 9-10 digits
+    // 0 followed by 9-10 digits
+    // Must be between 10-13 characters (accounting for +44)
+    const ukPattern = /^(\+44|0)?[1-9]\d{8,10}$/;
+
+    return ukPattern.test(cleaned);
+  }, {
+    message: 'Please enter a valid UK phone number (e.g., 07700 900123 or +44 20 1234 5678)',
+  });
 
 const leadFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   shopName: z.string().min(2, 'Shop name is required'),
-  phone: z.string().regex(/^(\+44|0)[0-9]{10}$/, 'Please enter a valid UK phone number'),
+  phone: phoneValidation,
   email: z.string().email('Please enter a valid email'),
   postcode: z.string().min(2, 'Postcode is required'),
   location: z.enum(['cambridge', 'london', 'other']),
@@ -53,6 +72,9 @@ export function LeadForm({ defaultLocation = 'cambridge' }: LeadFormProps) {
       if (response.ok) {
         setSubmitted(true);
         reset();
+        toast.success('Thank you! We\'ll be in touch within 24 hours.', {
+          description: 'Check your email for confirmation.',
+        });
 
         // Track conversion
         if (typeof window !== 'undefined' && (window as any).gtag) {
@@ -62,11 +84,16 @@ export function LeadForm({ defaultLocation = 'cambridge' }: LeadFormProps) {
           });
         }
       } else {
-        alert('Something went wrong. Please try again.');
+        const errorData = await response.json().catch(() => ({}));
+        toast.error('Failed to submit form', {
+          description: errorData.error || 'Please check your information and try again.',
+        });
       }
     } catch (error) {
       console.error('Error submitting form:', error);
-      alert('Something went wrong. Please try again.');
+      toast.error('Connection error', {
+        description: 'Please check your internet connection and try again.',
+      });
     } finally {
       setIsSubmitting(false);
     }

@@ -1,4 +1,6 @@
 export function GET() {
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://trygabby.ai';
+
   const robots = `User-agent: *
 Allow: /
 
@@ -26,7 +28,7 @@ User-agent: PerplexityBot
 Allow: /
 
 # Sitemap
-Sitemap: https://trygabby.ai/sitemap.xml`;
+Sitemap: ${siteUrl}/sitemap.xml`;
 
   return new Response(robots, {
     headers: {

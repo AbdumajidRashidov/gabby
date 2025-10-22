@@ -3,9 +3,13 @@ import { StickyHeader } from '@/components/StickyHeader';
 import { Footer } from '@/components/Footer';
 import { ContactForm } from '@/components/ContactForm';
 
+const siteName = process.env.NEXT_PUBLIC_SITE_NAME || 'Gabby AI';
+const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@gabby-ai.com';
+const supportPhone = process.env.NEXT_PUBLIC_SUPPORT_PHONE || '+44 20 1234 5678';
+
 export const metadata: Metadata = {
-  title: 'Contact Us - Gabby AI | AI Phone Assistant for Pizza Shops',
-  description: 'Get in touch with Gabby AI. We\'re here to help you never miss another order.',
+  title: `Contact Us - ${siteName} | AI Phone Assistant for Pizza Shops`,
+  description: `Get in touch with ${siteName}. We're here to help you never miss another order.`,
 };
 
 export default function ContactPage() {
@@ -19,7 +23,7 @@ export default function ContactPage() {
           <div className="max-w-3xl mx-auto text-center">
             <h1 className="text-5xl font-bold mb-6">Get In Touch</h1>
             <p className="text-xl text-gray-600 leading-relaxed">
-              Have questions? We're here to help you get started with Gabby AI.
+              Have questions? We're here to help you get started with {siteName}.
             </p>
           </div>
         </div>
@@ -55,8 +59,8 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <h3 className="font-semibold text-gray-900 mb-1">Email</h3>
-                    <a href="mailto:support@gabby-ai.com" className="text-primary-500 hover:text-primary-600">
-                      support@gabby-ai.com
+                    <a href={`mailto:${supportEmail}`} className="text-primary-500 hover:text-primary-600">
+                      {supportEmail}
                     </a>
                   </div>
                 </div>
@@ -70,8 +74,8 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <h3 className="font-semibold text-gray-900 mb-1">Phone</h3>
-                    <a href="tel:+442012345678" className="text-primary-500 hover:text-primary-600">
-                      +44 20 1234 5678
+                    <a href={`tel:${supportPhone.replace(/\s/g, '')}`} className="text-primary-500 hover:text-primary-600">
+                      {supportPhone}
                     </a>
                     <p className="text-sm text-gray-600 mt-1">Mon-Fri, 9am-6pm GMT</p>
                   </div>

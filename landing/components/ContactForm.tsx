@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 export function ContactForm() {
   const [formData, setFormData] = useState({
@@ -12,7 +13,6 @@ export function ContactForm() {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [error, setError] = useState('');
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setFormData({
@@ -24,7 +24,6 @@ export function ContactForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    setError('');
 
     try {
       const response = await fetch('/api/contact', {
@@ -44,12 +43,20 @@ export function ContactForm() {
           subject: '',
           message: '',
         });
+        toast.success('Message sent successfully!', {
+          description: 'We\'ll get back to you within 24 hours.',
+        });
       } else {
-        setError('Something went wrong. Please try again.');
+        const errorData = await response.json().catch(() => ({}));
+        toast.error('Failed to send message', {
+          description: errorData.error || 'Please try again later.',
+        });
       }
     } catch (err) {
       console.error('Error submitting form:', err);
-      setError('Something went wrong. Please try again.');
+      toast.error('Connection error', {
+        description: 'Please check your internet connection and try again.',
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -79,12 +86,6 @@ export function ContactForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700">
-          {error}
-        </div>
-      )}
-
       <div>
         <label htmlFor="name" className="block text-sm font-semibold text-gray-700 mb-2">
           Full Name *

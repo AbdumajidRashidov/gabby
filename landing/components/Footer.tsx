@@ -1,10 +1,12 @@
 export function Footer() {
+  const siteName = process.env.NEXT_PUBLIC_SITE_NAME || 'Gabby AI';
+
   return (
     <footer className="bg-gray-900 text-gray-300 py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid md:grid-cols-4 gap-8 mb-8">
           <div>
-            <div className="text-2xl font-bold text-white mb-4">Gabby AI</div>
+            <div className="text-2xl font-bold text-white mb-4">{siteName}</div>
             <p className="text-sm">AI Phone Assistant for Pizza Shops. Never miss another order.</p>
           </div>
           <div>
@@ -32,7 +34,7 @@ export function Footer() {
           </div>
         </div>
         <div className="border-t border-gray-800 pt-8 text-center text-sm">
-          <p>&copy; 2025 Gabby AI. All rights reserved. AI Phone Assistant for Pizza Shops.</p>
+          <p>&copy; 2025 {siteName}. All rights reserved. AI Phone Assistant for Pizza Shops.</p>
         </div>
       </div>
     </footer>

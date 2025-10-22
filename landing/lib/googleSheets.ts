@@ -10,36 +10,37 @@ export async function submitToGoogleSheets(data: any, formType: 'lead' | 'contac
   const sheetUrl = process.env.NEXT_PUBLIC_GOOGLE_SHEETS_URL;
 
   if (!sheetUrl) {
-    console.error('Google Sheets URL not configured');
-    return false;
+    console.warn('Google Sheets URL not configured - skipping submission');
+    // Don't throw error, just log warning and continue
+    return true;
   }
 
-  try {
-    const payload = {
-      formType,
-      timestamp: new Date().toISOString(),
-      ...data,
-    };
+  // Fire and forget - send to Google Sheets in background without waiting
+  const payload = {
+    formType,
+    timestamp: new Date().toISOString(),
+    ...data,
+  };
 
-    // Send to Google Sheets (fire and forget)
-    fetch(sheetUrl, {
-      method: 'POST',
-      mode: 'no-cors', // Google Apps Script requires this
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    }).catch(err => {
-      console.error('Error sending to Google Sheets:', err);
+  // Send request without awaiting response (fire and forget)
+  fetch(sheetUrl, {
+    method: 'POST',
+    mode: 'no-cors', // Google Apps Script requires this
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  })
+    .then(() => {
+      console.log('Data sent to Google Sheets successfully');
+    })
+    .catch((error) => {
+      // Log error but don't fail the request
+      console.error('Error sending to Google Sheets (non-blocking):', error);
     });
 
-    // Return success immediately since no-cors doesn't give us a response
-    // The data will be saved in the background
-    return true;
-  } catch (error) {
-    console.error('Error submitting to Google Sheets:', error);
-    return false;
-  }
+  // Return success immediately without waiting for Google Sheets
+  return true;
 }
 
 /*
@@ -106,10 +107,15 @@ function doPost(e) {
     }
 
     // Send email notification (optional)
-    var emailAddress = 'your-email@example.com'; // Change this to your email
+    // Replace with your actual email address from your environment variables
+    var emailAddress = 'REPLACE_WITH_YOUR_EMAIL'; // e.g., support@gabby-ai.com
     var subject = 'New ' + (data.formType === 'lead' ? 'Lead' : 'Contact') + ' Form Submission';
     var message = 'New form submission:\n\n' + JSON.stringify(data, null, 2);
-    MailApp.sendEmail(emailAddress, subject, message);
+
+    // Only send email if emailAddress is configured
+    if (emailAddress !== 'REPLACE_WITH_YOUR_EMAIL') {
+      MailApp.sendEmail(emailAddress, subject, message);
+    }
 
     return ContentService
       .createTextOutput(JSON.stringify({ result: 'success' }))

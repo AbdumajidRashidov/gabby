@@ -1,10 +1,13 @@
 import { Metadata } from 'next';
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://trygabby.ai';
+const siteName = process.env.NEXT_PUBLIC_SITE_NAME || 'Gabby';
+
 export const baseMetadata: Metadata = {
-  metadataBase: new URL('https://trygabby.ai'), // Replace with your actual domain
+  metadataBase: new URL(siteUrl),
   title: {
-    default: 'Gabby - AI Phone Assistant for Pizza Shops | Cambridge & London',
-    template: '%s | Gabby',
+    default: `${siteName} - AI Phone Assistant for Pizza Shops | Cambridge & London`,
+    template: `%s | ${siteName}`,
   },
   description: 'Never miss another order. Gabby is an AI phone assistant that answers every call, takes orders perfectly, and sends them to your kitchen. Trusted by pizza shops in Cambridge and London.',
   keywords: [
@@ -30,24 +33,24 @@ export const baseMetadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_GB',
-    url: 'https://trygabby.ai',
-    siteName: 'Gabby',
+    url: siteUrl,
+    siteName: siteName,
     title: 'Gabby - AI Phone Assistant for Pizza Shops',
     description: 'Never miss another order. AI phone assistant for pizza shops in Cambridge and London.',
     images: [
       {
-        url: '/og-image.png', // Create this image
+        url: '/og-image.svg', // SVG placeholder - replace with PNG for better compatibility
         width: 1200,
         height: 630,
-        alt: 'Gabby AI Phone Assistant',
+        alt: `${siteName} - AI Phone Assistant for Pizza Shops`,
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Gabby - AI Phone Assistant for Pizza Shops',
+    title: `${siteName} - AI Phone Assistant for Pizza Shops`,
     description: 'Never miss another order. AI phone assistant for pizza shops.',
-    images: ['/og-image.png'],
+    images: ['/og-image.svg'],
   },
   robots: {
     index: true,
@@ -61,7 +64,7 @@ export const baseMetadata: Metadata = {
     },
   },
   verification: {
-    google: '', // Add your Google Search Console verification code
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || '',
   },
 };
 
@@ -69,10 +72,10 @@ export const baseMetadata: Metadata = {
 export const organizationSchema = {
   '@context': 'https://schema.org',
   '@type': 'Organization',
-  name: 'Gabby',
+  name: siteName,
   description: 'AI phone assistant for restaurants and pizza shops',
-  url: 'https://trygabby.ai',
-  logo: 'https://trygabby.ai/logo.png',
+  url: siteUrl,
+  logo: `${siteUrl}/logo.png`,
   contactPoint: {
     '@type': 'ContactPoint',
     contactType: 'Customer Service',
