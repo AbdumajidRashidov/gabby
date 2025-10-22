@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { submitToGoogleSheets } from '@/lib/googleSheets';
 
 export async function POST(request: NextRequest) {
   try {
@@ -13,28 +14,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // TODO: Send to your actual backend API or database
-    // For now, we'll just log it (replace with your backend endpoint)
+    // Log for debugging
     console.log('New lead:', body);
 
-    // TODO: Send to email service (SendGrid, Resend, etc.)
-    // await sendEmail({
-    //   to: 'leads@trygabby.ai',
-    //   subject: `New Lead: ${shopName}`,
-    //   body: JSON.stringify(body, null, 2),
-    // });
+    // Save to Google Sheets
+    const sheetSuccess = await submitToGoogleSheets(body, 'lead');
 
-    // TODO: Save to database (MongoDB, PostgreSQL, etc.)
-    // await db.leads.create(body);
-
-    // TODO: Add to CRM (HubSpot, Pipedrive, etc.)
-    // await crm.addLead(body);
-
-    // TODO: Send to Slack/Discord notification
-    // await sendSlackNotification({
-    //   text: `🎉 New lead from ${location}: ${shopName}`,
-    //   data: body,
-    // });
+    if (!sheetSuccess) {
+      console.error('Failed to save to Google Sheets');
+      // Continue anyway - we don't want to block the user
+    }
 
     return NextResponse.json(
       { success: true, message: 'Lead submitted successfully' },

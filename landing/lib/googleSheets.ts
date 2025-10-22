@@ -21,17 +21,20 @@ export async function submitToGoogleSheets(data: any, formType: 'lead' | 'contac
       ...data,
     };
 
-    const response = await fetch(sheetUrl, {
+    // Send to Google Sheets (fire and forget)
+    fetch(sheetUrl, {
       method: 'POST',
       mode: 'no-cors', // Google Apps Script requires this
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(payload),
+    }).catch(err => {
+      console.error('Error sending to Google Sheets:', err);
     });
 
-    // Note: no-cors mode doesn't allow reading the response
-    // We assume success if no error is thrown
+    // Return success immediately since no-cors doesn't give us a response
+    // The data will be saved in the background
     return true;
   } catch (error) {
     console.error('Error submitting to Google Sheets:', error);
