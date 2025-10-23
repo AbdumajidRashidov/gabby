@@ -45,3 +45,5 @@ redis_data/
 # Temporary files
 *.tmp
 *.temp
+
+.venv
