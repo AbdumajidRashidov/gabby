@@ -4,6 +4,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import dotenv from 'dotenv';
+import { createServer } from 'http';
+import { Server } from 'socket.io';
 import { createBullBoard } from '@bull-board/api';
 import { BullAdapter } from '@bull-board/api/bullAdapter';
 import { ExpressAdapter } from '@bull-board/express';
@@ -21,6 +23,17 @@ import logger from './utils/logger';
 dotenv.config();
 
 const app = express();
+const httpServer = createServer(app);
+const io = new Server(httpServer, {
+  cors: {
+    origin: process.env.DASHBOARD_URL || 'http://localhost:5173',
+    methods: ['GET', 'POST'],
+  },
+});
+
+// Make io available globally
+export { io };
+
 const PORT = process.env.PORT || 3000;
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/pizza_orders';
 
@@ -112,11 +125,31 @@ async function gracefulShutdown() {
 process.on('SIGTERM', gracefulShutdown);
 process.on('SIGINT', gracefulShutdown);
 
+// Socket.io connection handler
+io.on('connection', (socket) => {
+  logger.info('Client connected', { socketId: socket.id });
+
+  socket.on('disconnect', () => {
+    logger.info('Client disconnected', { socketId: socket.id });
+  });
+
+  // Allow clients to join rooms for specific shops
+  socket.on('join-shop', (shopId: string) => {
+    socket.join(`shop:${shopId}`);
+    logger.info('Client joined shop room', { socketId: socket.id, shopId });
+  });
+
+  socket.on('leave-shop', (shopId: string) => {
+    socket.leave(`shop:${shopId}`);
+    logger.info('Client left shop room', { socketId: socket.id, shopId });
+  });
+});
+
 // Start server
 async function startServer() {
   await connectDatabase();
 
-  app.listen(PORT, () => {
+  httpServer.listen(PORT, () => {
     logger.info('Server started', {
       port: PORT,
       environment: process.env.NODE_ENV || 'development',
@@ -126,6 +159,7 @@ async function startServer() {
 ║  Pizza Order Voice Agent API           ║
 ║  Running on http://localhost:${PORT}    ║
 ║  Bull Board: /admin/queues             ║
+║  Socket.io: Real-time updates enabled  ║
 ╚════════════════════════════════════════╝
     `);
   });

@@ -6,6 +6,7 @@ import { orderQueue, printQueue, smsQueue } from '../queues';
 import { validateRequest } from '../middleware/validation';
 import { authMiddleware } from '../middleware/auth';
 import logger from '../utils/logger';
+import { io } from '../index';
 
 const router = Router();
 
@@ -101,6 +102,11 @@ router.post('/', validateRequest(createOrderSchema), async (req: Request, res: R
     await orderQueue.add('process-order', { orderId: order._id });
     await printQueue.add('print-order', { orderId: order._id });
     await smsQueue.add('send-confirmation', { orderId: order._id });
+
+    // Emit real-time socket event for new order
+    const populatedOrder = await Order.findById(order._id).populate('shopId', 'name phone');
+    io.to(`shop:${shop._id}`).emit('order:created', populatedOrder);
+    logger.info('Socket event emitted', { event: 'order:created', orderId: order._id });
 
     res.status(201).json({
       success: true,
@@ -311,6 +317,11 @@ router.patch('/:id', authMiddleware, async (req: any, res: Response): Promise<vo
       status,
     });
 
+    // Emit real-time socket event for status update
+    const populatedOrder = await Order.findById(order._id).populate('shopId', 'name phone');
+    io.to(`shop:${order.shopId}`).emit('order:updated', populatedOrder);
+    logger.info('Socket event emitted', { event: 'order:updated', orderId: order._id, status });
+
     logger.info('Order status updated', {
       orderId: order._id,
       orderNumber: order.orderNumber,
@@ -319,7 +330,7 @@ router.patch('/:id', authMiddleware, async (req: any, res: Response): Promise<vo
 
     res.json({
       success: true,
-      order,
+      order: populatedOrder,
     });
   } catch (error) {
     logger.error('Order update error', { error, orderId: req.params.id });

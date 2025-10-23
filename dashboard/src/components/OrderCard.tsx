@@ -1,0 +1,141 @@
+import React from 'react';
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { Clock, MapPin, Package, Phone, User } from 'lucide-react';
+import { Order } from '../types';
+
+interface OrderCardProps {
+  order: Order;
+  isDragging?: boolean;
+}
+
+const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging: isSortableDragging } = useSortable({
+    id: order._id,
+  });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  const dragging = isDragging || isSortableDragging;
+
+  const formatTime = (date: string) => {
+    return new Date(date).toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  const getOrderTypeColor = (type: string) => {
+    return type === 'delivery' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800';
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
+      className={`bg-white rounded-lg border-2 border-gray-200 p-4 cursor-move hover:shadow-md transition-shadow ${
+        dragging ? 'opacity-50 shadow-lg' : ''
+      }`}
+    >
+      {/* Header */}
+      <div className="flex items-start justify-between mb-3">
+        <div>
+          <h4 className="font-bold text-lg text-gray-900">#{order.orderNumber}</h4>
+          <span className="text-xs text-gray-500">{formatTime(order.createdAt)}</span>
+        </div>
+        <span className={`px-2 py-1 rounded-full text-xs font-medium ${getOrderTypeColor(order.orderType)}`}>
+          {order.orderType === 'delivery' ? 'Delivery' : 'Collection'}
+        </span>
+      </div>
+
+      {/* Customer Info */}
+      <div className="space-y-2 mb-3">
+        <div className="flex items-center gap-2 text-sm text-gray-700">
+          <User className="w-4 h-4 flex-shrink-0" />
+          <span className="font-medium">{order.customerName}</span>
+        </div>
+        <div className="flex items-center gap-2 text-sm text-gray-600">
+          <Phone className="w-4 h-4 flex-shrink-0" />
+          <span>{order.customerPhone}</span>
+        </div>
+        {order.orderType === 'delivery' && order.address && (
+          <div className="flex items-start gap-2 text-sm text-gray-600">
+            <MapPin className="w-4 h-4 flex-shrink-0 mt-0.5" />
+            <div className="flex-1">
+              {order.address.line1 && <div>{order.address.line1}</div>}
+              {order.address.line2 && <div>{order.address.line2}</div>}
+              {order.address.city && <div>{order.address.city}</div>}
+              {order.address.postcode && <div className="font-medium">{order.address.postcode}</div>}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Items */}
+      <div className="mb-3 pb-3 border-b border-gray-200">
+        <div className="flex items-center gap-2 text-xs text-gray-500 mb-2">
+          <Package className="w-3 h-3" />
+          <span>{order.items.length} item(s)</span>
+        </div>
+        <div className="space-y-1">
+          {order.items.slice(0, 3).map((item, index) => (
+            <div key={index} className="flex items-start justify-between text-sm text-gray-700 gap-2">
+              <div className="flex-1">
+                <span className="font-medium">{item.quantity}x</span> {item.name}
+                {item.size && <span className="text-gray-500 text-xs ml-1">({item.size})</span>}
+              </div>
+              <span className="text-gray-900 font-medium whitespace-nowrap">
+                £{(item.price * item.quantity).toFixed(2)}
+              </span>
+            </div>
+          ))}
+          {order.items.length > 3 && (
+            <div className="text-xs text-gray-500 italic">+{order.items.length - 3} more...</div>
+          )}
+        </div>
+      </div>
+
+      {/* Total Breakdown */}
+      <div className="mb-3 pb-3 border-b border-gray-200 space-y-1">
+        <div className="flex items-center justify-between text-sm text-gray-600">
+          <span>Subtotal</span>
+          <span>£{order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0).toFixed(2)}</span>
+        </div>
+        {order.orderType === 'delivery' && (
+          <div className="flex items-center justify-between text-sm text-gray-600">
+            <span>Delivery Fee</span>
+            <span>£{(order.total - order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0)).toFixed(2)}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Footer */}
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="text-xs text-gray-500 mb-1">Total</div>
+          <div className="text-lg font-bold text-gray-900">£{order.total.toFixed(2)}</div>
+        </div>
+        {order.estimatedTime && (
+          <div className="flex items-center gap-1 text-xs text-gray-600">
+            <Clock className="w-3 h-3" />
+            <span>{formatTime(order.estimatedTime)}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Special Instructions */}
+      {order.specialInstructions && (
+        <div className="mt-3 pt-3 border-t border-gray-200">
+          <p className="text-xs text-gray-600 italic">"{order.specialInstructions}"</p>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default OrderCard;
