@@ -60,14 +60,68 @@ export function useRealtimeOrders(shopId?: string) {
       queryClient.invalidateQueries({ queryKey: ['orders'] });
     };
 
+    // Handle order cancellation
+    const handleOrderCancelled = (order: Order) => {
+      console.log('[Realtime] Order cancelled:', order);
+
+      // Show toast notification
+      toast.error(`Order #${order.orderNumber} has been cancelled`, {
+        duration: 4000,
+        icon: '❌',
+      });
+
+      // Update React Query cache
+      queryClient.setQueryData(['orders'], (oldData: any) => {
+        if (!oldData) return { orders: [] };
+        return {
+          ...oldData,
+          orders: oldData.orders.map((o: Order) =>
+            o._id === order._id ? { ...o, status: 'cancelled' as const } : o
+          ),
+        };
+      });
+
+      // Invalidate to refetch
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+    };
+
+    // Handle order modification
+    const handleOrderModified = (order: Order) => {
+      console.log('[Realtime] Order modified:', order);
+
+      // Show toast notification
+      toast.success(`Order #${order.orderNumber} has been modified`, {
+        duration: 4000,
+        icon: '✏️',
+      });
+
+      // Update React Query cache
+      queryClient.setQueryData(['orders'], (oldData: any) => {
+        if (!oldData) return { orders: [order] };
+        return {
+          ...oldData,
+          orders: oldData.orders.map((o: Order) =>
+            o._id === order._id ? order : o
+          ),
+        };
+      });
+
+      // Invalidate to refetch
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+    };
+
     // Register event listeners
     socketService.on('order:created', handleOrderCreated);
     socketService.on('order:updated', handleOrderUpdated);
+    socketService.on('order:cancelled', handleOrderCancelled);
+    socketService.on('order:modified', handleOrderModified);
 
     // Cleanup
     return () => {
       socketService.off('order:created', handleOrderCreated);
       socketService.off('order:updated', handleOrderUpdated);
+      socketService.off('order:cancelled', handleOrderCancelled);
+      socketService.off('order:modified', handleOrderModified);
       if (shopId) {
         socketService.leaveShop(shopId);
       }

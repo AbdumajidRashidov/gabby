@@ -501,7 +501,7 @@ router.put('/:id/modify', authMiddleware, async (req: any, res: Response): Promi
       return;
     }
 
-    const previousItems = JSON.stringify(order.items);
+    const previousItemsCount = order.items.length;
     const previousTotal = order.total;
 
     // Update items if provided
@@ -544,7 +544,7 @@ router.put('/:id/modify', authMiddleware, async (req: any, res: Response): Promi
             }
           }
         } catch (calcError) {
-          logger.warning('Failed to recalculate total via API, using manual calculation', { error: calcError });
+          logger.warn('Failed to recalculate total via API, using manual calculation', { error: calcError });
           // Fallback calculation
           order.total = order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
           if (order.orderType === 'delivery') {
@@ -572,7 +572,7 @@ router.put('/:id/modify', authMiddleware, async (req: any, res: Response): Promi
     // Queue SMS notification about modification
     const changesSummary = [];
     if (items) {
-      changesSummary.push(`Items updated from ${previousItems.length} to ${items.length}`);
+      changesSummary.push(`Items updated from ${previousItemsCount} to ${items.length}`);
       if (previousTotal !== order.total) {
         changesSummary.push(`Total changed from £${previousTotal.toFixed(2)} to £${order.total.toFixed(2)}`);
       }
@@ -584,14 +584,25 @@ router.put('/:id/modify', authMiddleware, async (req: any, res: Response): Promi
       changesSummary.push('Delivery address updated');
     }
 
-    await smsQueue.add('send-modification', {
-      orderId: order._id,
-      changes: changesSummary.join(', '),
-    });
+    // Queue SMS notification (non-blocking)
+    try {
+      await smsQueue.add('send-modification', {
+        orderId: order._id,
+        changes: changesSummary.join(', '),
+      });
+    } catch (smsError) {
+      logger.warn('Failed to queue SMS notification', { error: smsError });
+    }
 
     // Emit real-time socket event for modification
-    const populatedOrder = await Order.findById(order._id).populate('shopId', 'name phone');
-    io.to(`shop:${order.shopId}`).emit('order:modified', populatedOrder);
+    let populatedOrder;
+    try {
+      populatedOrder = await Order.findById(order._id).populate('shopId', 'name phone');
+      io.to(`shop:${order.shopId}`).emit('order:modified', populatedOrder);
+    } catch (socketError) {
+      logger.warn('Failed to emit socket event', { error: socketError });
+      populatedOrder = order; // Fallback to unpopulated order
+    }
 
     logger.info('Order modified', {
       orderId: order._id,
@@ -607,11 +618,17 @@ router.put('/:id/modify', authMiddleware, async (req: any, res: Response): Promi
       order: populatedOrder,
       changes: changesSummary,
     });
-  } catch (error) {
-    logger.error('Order modification error', { error, orderId: req.params.id });
+  } catch (error: any) {
+    logger.error('Order modification error', { 
+      error: error.message, 
+      stack: error.stack,
+      orderId: req.params.id,
+      body: req.body
+    });
     res.status(500).json({
       success: false,
       message: 'Failed to modify order',
+      error: error.message
     });
   }
 });

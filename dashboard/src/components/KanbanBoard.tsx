@@ -25,6 +25,7 @@ const COLUMNS: { id: OrderStatus; title: string; color: string }[] = [
   { id: 'preparing', title: 'Preparing', color: 'bg-purple-50 border-purple-200' },
   { id: 'ready', title: 'Ready', color: 'bg-green-50 border-green-200' },
   { id: 'delivered', title: 'Delivered', color: 'bg-gray-50 border-gray-200' },
+  { id: 'cancelled', title: 'Cancelled', color: 'bg-red-50 border-red-200' },
 ];
 
 const KanbanBoard: React.FC<KanbanBoardProps> = ({ orders, onStatusChange, isUpdating }) => {
@@ -47,6 +48,10 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({ orders, onStatusChange, isUpd
   const handleDragStart = (event: DragStartEvent) => {
     const order = optimisticOrders.find((o) => o._id === event.active.id);
     if (order) {
+      // Prevent dragging cancelled orders
+      if (order.status === 'cancelled') {
+        return;
+      }
       setActiveOrder(order);
     }
   };
@@ -62,6 +67,18 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({ orders, onStatusChange, isUpd
 
     const order = optimisticOrders.find((o) => o._id === orderId);
     if (!order || order.status === newStatus) return;
+
+    // Prevent moving orders to cancelled status via drag and drop
+    if (newStatus === 'cancelled') {
+      console.warn('[Kanban] Cannot move orders to cancelled status via drag and drop');
+      return;
+    }
+
+    // Prevent moving cancelled orders
+    if (order.status === 'cancelled') {
+      console.warn('[Kanban] Cannot move cancelled orders');
+      return;
+    }
 
     const previousStatus = order.status;
 

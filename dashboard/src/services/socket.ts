@@ -38,6 +38,14 @@ class SocketService {
     this.socket.on('order:updated', (order: Order) => {
       this.emit('order:updated', order);
     });
+
+    this.socket.on('order:cancelled', (order: Order) => {
+      this.emit('order:cancelled', order);
+    });
+
+    this.socket.on('order:modified', (order: Order) => {
+      this.emit('order:modified', order);
+    });
   }
 
   disconnect(): void {

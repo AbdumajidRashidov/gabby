@@ -10,8 +10,12 @@ interface OrderCardProps {
 }
 
 const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
+  // Disable dragging for cancelled orders
+  const isCancelled = order.status === 'cancelled';
+
   const { attributes, listeners, setNodeRef, transform, transition, isDragging: isSortableDragging } = useSortable({
     id: order._id,
+    disabled: isCancelled, // Disable sortable for cancelled orders
   });
 
   const style = {
@@ -37,10 +41,12 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
       ref={setNodeRef}
       style={style}
       {...attributes}
-      {...listeners}
-      className={`bg-white rounded-lg border-2 border-gray-200 p-4 cursor-move hover:shadow-md transition-shadow ${
-        dragging ? 'opacity-50 shadow-lg' : ''
-      }`}
+      {...(!isCancelled ? listeners : {})} // Only attach listeners if not cancelled
+      className={`bg-white rounded-lg border-2 p-4 transition-shadow ${
+        isCancelled
+          ? 'border-red-300 bg-red-50 opacity-75 cursor-not-allowed'
+          : 'border-gray-200 cursor-move hover:shadow-md'
+      } ${dragging ? 'opacity-50 shadow-lg' : ''}`}
     >
       {/* Header */}
       <div className="flex items-start justify-between mb-3">

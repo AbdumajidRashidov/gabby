@@ -25,7 +25,8 @@ class Config:
     cartesia_voice_id: str = "71a7ad14-091c-4e8e-a314-022ece01c121"  # British female Charlotte - Heiress
 
     # Backend
-    backend_url: str = os.getenv("BACKEND_URL", "http://localhost:3000")
+    backend_url: str = os.getenv("BACKEND_URL", "http://localhost:5050")
+    backend_api_key: str = os.getenv("BACKEND_API_KEY", "")
 
     # Redis
     redis_url: str = os.getenv("REDIS_URL", "redis://localhost:6379")

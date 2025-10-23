@@ -438,6 +438,11 @@ async def modify_order_impl(
                 "message": "Sorry, I'm having trouble accessing the system right now. Let me transfer you to someone who can help."
             }
 
+        # Prepare authorization headers
+        headers = {}
+        if config.backend_api_key:
+            headers['Authorization'] = f'Bearer {config.backend_api_key}'
+
         # Search for recent orders by phone number
         async with session.get(
             f"{config.backend_url}/api/orders",
@@ -447,7 +452,8 @@ async def modify_order_impl(
                 "limit": 5,
                 "sortBy": "createdAt",
                 "sortOrder": "desc"
-            }
+            },
+            headers=headers
         ) as response:
             if response.status != 200:
                 logger.error("failed_to_search_orders_for_modification", status=response.status)
@@ -505,6 +511,33 @@ async def modify_order_impl(
             order_id = target_order.get("_id")
             order_num = target_order.get("orderNumber")
             order_status = target_order.get("status")
+            current_items = target_order.get("items", [])
+
+            # If no items provided, return current order for agent to review
+            if modification_type == "items" and not new_items:
+                logger.info("returning_current_order_for_review", order_number=order_num)
+                # Format current items for display
+                items_description = []
+                for item in current_items:
+                    qty = item.get("quantity", 1)
+                    name = item.get("name", "")
+                    size = item.get("size", "")
+                    if size:
+                        items_description.append(f"{qty} {size} {name}")
+                    else:
+                        items_description.append(f"{qty} {name}")
+
+                return {
+                    "success": False,
+                    "current_order": {
+                        "order_number": order_num,
+                        "status": order_status,
+                        "items": current_items,
+                        "items_description": ", ".join(items_description),
+                        "total": target_order.get("total")
+                    },
+                    "message": f"I found order #{order_num} with {', '.join(items_description)}. What would you like to add or remove?"
+                }
 
             # Check if order is too far along for item modifications
             if modification_type == "items" and order_status in ["preparing", "ready", "out_for_delivery"]:
@@ -518,8 +551,55 @@ async def modify_order_impl(
             # Build modification payload
             modification_payload = {}
             if new_items:
-                modification_payload["items"] = new_items
-            if special_instructions is not None:
+                # Ensure all items have prices by looking them up in the menu
+                menu = shop_config.get("menu", [])
+                processed_items = []
+                
+                for item in new_items:
+                    item_name = item.get("name", "").lower()
+                    quantity = item.get("quantity", 1)
+                    size = item.get("size", "").lower() if item.get("size") else None
+                    price = item.get("price")
+                    
+                    # If price is missing, look it up in the menu
+                    if price is None:
+                        for menu_item in menu:
+                            if item_name in menu_item.get("name", "").lower():
+                                sizes = menu_item.get("sizes", {})
+                                if sizes and size:
+                                    # Item has sizes, get price for the specific size
+                                    size_key = size if size in sizes else size.capitalize()
+                                    price = sizes.get(size_key)
+                                else:
+                                    # No sizes, use base price
+                                    price = menu_item.get("price")
+                                break
+                    
+                    # If we still don't have a price, return an error
+                    if price is None:
+                        logger.error("item_price_not_found", item_name=item_name, size=size)
+                        return {
+                            "success": False,
+                            "message": f"I couldn't find the price for {item_name}. Let me transfer you to someone who can help."
+                        }
+                    
+                    # Build item dict with only non-empty fields
+                    processed_item = {
+                        "name": item.get("name"),
+                        "quantity": quantity,
+                        "price": price
+                    }
+                    
+                    # Only add optional fields if they have values
+                    if item.get("size"):
+                        processed_item["size"] = item.get("size")
+                    if item.get("specialInstructions"):
+                        processed_item["specialInstructions"] = item.get("specialInstructions")
+                    
+                    processed_items.append(processed_item)
+                
+                modification_payload["items"] = processed_items
+            if special_instructions is not None and special_instructions.strip():
                 modification_payload["specialInstructions"] = special_instructions
             if address:
                 modification_payload["address"] = address
@@ -533,8 +613,16 @@ async def modify_order_impl(
             # Call backend modification endpoint
             async with session.put(
                 f"{config.backend_url}/api/orders/{order_id}/modify",
-                json=modification_payload
+                json=modification_payload,
+                headers=headers
             ) as modify_response:
+                if modify_response.status != 200:
+                    error_text = await modify_response.text()
+                    logger.error("backend_modification_error", 
+                                status=modify_response.status, 
+                                response=error_text,
+                                payload=modification_payload)
+                
                 result = await modify_response.json()
 
                 if result.get("success"):
@@ -612,6 +700,11 @@ async def cancel_order_impl(
                 "message": "Sorry, I'm having trouble accessing the system right now. Let me transfer you to someone who can help."
             }
 
+        # Prepare authorization headers
+        headers = {}
+        if config.backend_api_key:
+            headers['Authorization'] = f'Bearer {config.backend_api_key}'
+
         # Search for recent orders by phone number
         async with session.get(
             f"{config.backend_url}/api/orders",
@@ -621,7 +714,8 @@ async def cancel_order_impl(
                 "limit": 5,
                 "sortBy": "createdAt",
                 "sortOrder": "desc"
-            }
+            },
+            headers=headers
         ) as response:
             if response.status != 200:
                 logger.error("failed_to_search_orders", status=response.status)
@@ -688,7 +782,8 @@ async def cancel_order_impl(
 
             async with session.post(
                 f"{config.backend_url}/api/orders/{order_id}/cancel",
-                json={"reason": reason}
+                json={"reason": reason},
+                headers=headers
             ) as cancel_response:
                 result = await cancel_response.json()
 

@@ -1,7 +1,8 @@
 import os
 import aiohttp
 import structlog
-from typing import Any, Dict
+from typing import Any, Dict, Optional, Annotated
+from pydantic import Field
 from livekit.agents import JobContext
 from livekit.agents.llm import function_tool
 from livekit.agents.voice import Agent, AgentSession, RunContext
@@ -87,13 +88,13 @@ class PizzaOrderAgent(Agent):
         self,
         _context: RunContext,
         item_name: str,
-        size: str = None,
+        size: Annotated[Optional[str], Field(default=None, description="Optional size (e.g., 'small', 'medium', 'large'). Not needed for items without sizes like drinks or sides.")] = None,
     ) -> Dict[str, Any]:
         """Check if a menu item is available and get its price.
 
         Args:
             item_name: The name of the menu item (e.g., 'Margherita', 'pepperoni pizza')
-            size: Optional size (e.g., 'small', 'medium', 'large')
+            size: Optional size (e.g., 'small', 'medium', 'large'). Not needed for items without sizes.
         """
         session = await self._get_http_session()
         result = await check_item_availability_impl(
@@ -144,10 +145,10 @@ class PizzaOrderAgent(Agent):
         order_type: str,
         items: list,
         total: float,
-        postcode: str = None,
-        address_line1: str = None,
-        city: str = None,
-        special_instructions: str = None,
+        postcode: Annotated[Optional[str], Field(default=None, description="Delivery postcode (required for delivery orders)")] = None,
+        address_line1: Annotated[Optional[str], Field(default=None, description="Delivery address line 1 (optional)")] = None,
+        city: Annotated[Optional[str], Field(default=None, description="Delivery city (optional)")] = None,
+        special_instructions: Annotated[Optional[str], Field(default=None, description="Any special instructions for the order (optional)")] = None,
     ) -> Dict[str, Any]:
         """Submit the completed order to the system.
 
@@ -194,26 +195,45 @@ class PizzaOrderAgent(Agent):
         self,
         _context: RunContext,
         customer_phone: str,
-        order_number: int = None,
-        items: list = None,
-        special_instructions: str = None,
+        order_number: Annotated[Optional[int], Field(default=None, description="Optional order number (if customer knows it)")] = None,
+        items: Annotated[Optional[list], Field(default=None, description="COMPLETE list of ALL items for the final order (not just changes). Leave empty to retrieve current order first.")] = None,
+        special_instructions: Annotated[Optional[str], Field(default=None, description="Updated special instructions")] = None,
     ) -> Dict[str, Any]:
         """Modify an existing order by changing items or instructions.
+
+        IMPORTANT: When modifying items, you must pass the COMPLETE list of ALL items
+        the customer wants in their order (existing items + new items - removed items).
+        This function replaces the entire order, so:
+        - To ADD items: include current items PLUS new items
+        - To REMOVE items: include current items MINUS removed items
+        - To REPLACE items: include new items instead of old ones
+
+        First call with ONLY customer_phone (leave other parameters as None) to retrieve
+        the current order, then build the complete merged list before calling again with items.
 
         Args:
             customer_phone: Customer's phone number to look up their order
             order_number: Optional order number (if customer knows it)
-            items: New list of items for the order (replaces existing items)
+            items: COMPLETE list of ALL items for the final order (not just changes). Leave empty to retrieve current order.
             special_instructions: Updated special instructions
         """
         session = await self._get_http_session()
+
+        # Determine modification type
+        # - If only special_instructions provided (no items), it's an instructions-only update
+        # - Otherwise, treat as items modification (including retrieval when items is None)
+        if special_instructions and not items:
+            mod_type = "instructions"
+        else:
+            mod_type = "items"
+
         result = await modify_order_impl(
             {
                 "customer_phone": customer_phone,
                 "order_number": order_number,
                 "items": items,
                 "special_instructions": special_instructions,
-                "modification_type": "items" if items else "instructions"
+                "modification_type": mod_type
             },
             self.shop_config,
             self.state_manager,
@@ -228,8 +248,8 @@ class PizzaOrderAgent(Agent):
         self,
         _context: RunContext,
         customer_phone: str,
-        order_number: int = None,
-        reason: str = None,
+        order_number: Annotated[Optional[int], Field(default=None, description="Optional order number for confirmation (if customer knows it)")] = None,
+        reason: Annotated[Optional[str], Field(default=None, description="Optional reason for cancellation")] = None,
     ) -> Dict[str, Any]:
         """Cancel an existing order for the customer.
 
@@ -312,7 +332,14 @@ async def entrypoint(ctx: JobContext):
             else:
                 # Try to fetch first available shop from backend
                 try:
-                    async with temp_session.get(f"{config.backend_url}/api/shops") as response:
+                    headers = {}
+                    if hasattr(config, 'backend_api_key') and config.backend_api_key:
+                        headers['Authorization'] = f'Bearer {config.backend_api_key}'
+                    
+                    async with temp_session.get(
+                        f"{config.backend_url}/api/shops",
+                        headers=headers
+                    ) as response:
                         if response.status == 200:
                             data = await response.json()
                             shops = data.get("shops", [])
@@ -330,7 +357,14 @@ async def entrypoint(ctx: JobContext):
         shop_config = None
         if shop_id:
             try:
-                async with temp_session.get(f"{config.backend_url}/api/shops/{shop_id}") as response:
+                headers = {}
+                if hasattr(config, 'backend_api_key') and config.backend_api_key:
+                    headers['Authorization'] = f'Bearer {config.backend_api_key}'
+                
+                async with temp_session.get(
+                    f"{config.backend_url}/api/shops/{shop_id}",
+                    headers=headers
+                ) as response:
                     if response.status == 200:
                         response_data = await response.json()
                         shop_config = response_data.get("shop", response_data)
