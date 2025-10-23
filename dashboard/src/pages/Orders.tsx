@@ -35,14 +35,14 @@ export function Orders() {
     );
   }
 
-  const orders = ordersData || [];
+  const orders = ordersData?.orders || [];
 
   return (
     <div className="p-8 space-y-6">
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Orders</h1>
-          <p className="text-gray-600 mt-1">{orders.length} total orders</p>
+          <p className="text-gray-600 mt-1">{orders.length} orders (page {ordersData?.pagination.currentPage || 1})</p>
         </div>
         <div className="flex items-center gap-2">
           {isConnected ? (

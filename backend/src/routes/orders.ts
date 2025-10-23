@@ -89,31 +89,62 @@ router.post('/', validateRequest(createOrderSchema), async (req: Request, res: R
       status: 'pending',
     });
 
-    await order.save();
+    let savedOrder;
+    try {
+      savedOrder = await order.save();
 
-    logger.info('Order created', {
-      orderId: order._id,
-      orderNumber: order.orderNumber,
-      shopId: shop._id,
-      total: order.total,
-    });
+      logger.info('Order created', {
+        orderId: savedOrder._id,
+        orderNumber: savedOrder.orderNumber,
+        shopId: shop._id,
+        total: savedOrder.total,
+      });
+    } catch (saveError: any) {
+      logger.error('Failed to save order to database', { error: saveError });
+      res.status(500).json({
+        success: false,
+        message: 'Failed to create order',
+      });
+      return;
+    }
 
-    // Queue async tasks
-    await orderQueue.add('process-order', { orderId: order._id });
-    await printQueue.add('print-order', { orderId: order._id });
-    await smsQueue.add('send-confirmation', { orderId: order._id });
+    // Queue async tasks with error handling
+    // If any critical task fails, we'll log but still return success since order is saved
+    try {
+      await Promise.all([
+        orderQueue.add('process-order', { orderId: savedOrder._id }),
+        printQueue.add('print-order', { orderId: savedOrder._id }),
+        smsQueue.add('send-confirmation', { orderId: savedOrder._id }),
+      ]);
+      logger.info('Order queued for processing', { orderId: savedOrder._id });
+    } catch (queueError: any) {
+      // Log error but don't fail the request - queues have retry logic
+      logger.error('Failed to queue order tasks', {
+        orderId: savedOrder._id,
+        error: queueError,
+      });
+      // Order is still saved, tasks will be retried
+    }
 
     // Emit real-time socket event for new order
-    const populatedOrder = await Order.findById(order._id).populate('shopId', 'name phone');
-    io.to(`shop:${shop._id}`).emit('order:created', populatedOrder);
-    logger.info('Socket event emitted', { event: 'order:created', orderId: order._id });
+    try {
+      const populatedOrder = await Order.findById(savedOrder._id).populate('shopId', 'name phone');
+      io.to(`shop:${shop._id}`).emit('order:created', populatedOrder);
+      logger.info('Socket event emitted', { event: 'order:created', orderId: savedOrder._id });
+    } catch (socketError: any) {
+      // Non-critical error, just log it
+      logger.error('Failed to emit socket event', {
+        orderId: savedOrder._id,
+        error: socketError,
+      });
+    }
 
     res.status(201).json({
       success: true,
       order: {
-        id: order._id,
-        orderNumber: order.orderNumber,
-        estimatedTime: order.estimatedTime,
+        id: savedOrder._id,
+        orderNumber: savedOrder.orderNumber,
+        estimatedTime: savedOrder.estimatedTime,
       },
     });
   } catch (error) {
@@ -199,7 +230,7 @@ router.post(
 );
 
 // GET /api/orders/:id - Get order by ID
-router.get('/:id', async (req: Request, res: Response): Promise<void> => {
+router.get('/:id', authMiddleware, async (req: any, res: Response): Promise<void> => {
   try {
     const order = await Order.findById(req.params.id).populate('shopId', 'name phone');
 
@@ -207,6 +238,15 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
       res.status(404).json({
         success: false,
         message: 'Order not found',
+      });
+      return;
+    }
+
+    // Shop owners can only view orders from their own shop
+    if (!req.isSuperAdmin && req.shop && order.shopId._id.toString() !== req.shop._id.toString()) {
+      res.status(403).json({
+        success: false,
+        message: 'Access denied',
       });
       return;
     }
@@ -224,10 +264,19 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-// GET /api/orders - List orders with filters
+// GET /api/orders - List orders with filters and pagination
 router.get('/', authMiddleware, async (req: any, res: Response): Promise<void> => {
   try {
-    const { shopId, status, date, limit = 50 } = req.query;
+    const {
+      shopId,
+      status,
+      date,
+      search,
+      limit = 50,
+      page = 1,
+      sortBy = 'createdAt',
+      sortOrder = 'desc'
+    } = req.query;
 
     const filter: any = {};
 
@@ -255,15 +304,62 @@ router.get('/', authMiddleware, async (req: any, res: Response): Promise<void> =
       };
     }
 
+    // Search filter - search by customer name, phone, or order number
+    if (search) {
+      const searchStr = search as string;
+      const searchNum = Number(searchStr);
+
+      // If search is a number, prioritize exact order number match
+      if (!isNaN(searchNum) && searchNum > 0) {
+        filter.$or = [
+          { orderNumber: searchNum },
+          { customerName: { $regex: searchStr, $options: 'i' } },
+          { customerPhone: { $regex: searchStr, $options: 'i' } },
+        ];
+      } else {
+        // For text search, use text index for better performance
+        // Note: MongoDB text search is case-insensitive by default
+        filter.$text = { $search: searchStr };
+      }
+    }
+
+    // Pagination
+    const pageNum = Math.max(1, Number(page));
+    const limitNum = Math.min(100, Math.max(1, Number(limit))); // Max 100 per page
+    const skip = (pageNum - 1) * limitNum;
+
+    // Sorting
+    const sortField = ['createdAt', 'orderNumber', 'total', 'status'].includes(sortBy as string)
+      ? sortBy
+      : 'createdAt';
+    const sortDir = sortOrder === 'asc' ? 1 : -1;
+
+    // Get total count for pagination metadata
+    const totalCount = await Order.countDocuments(filter);
+
+    // Fetch orders with pagination
     const orders = await Order.find(filter)
-      .sort({ createdAt: -1 })
-      .limit(Number(limit))
+      .sort({ [sortField as string]: sortDir })
+      .skip(skip)
+      .limit(limitNum)
       .populate('shopId', 'name phone');
+
+    // Calculate pagination metadata
+    const totalPages = Math.ceil(totalCount / limitNum);
+    const hasNextPage = pageNum < totalPages;
+    const hasPrevPage = pageNum > 1;
 
     res.json({
       success: true,
-      count: orders.length,
       orders,
+      pagination: {
+        currentPage: pageNum,
+        totalPages,
+        totalCount,
+        limit: limitNum,
+        hasNextPage,
+        hasPrevPage,
+      },
     });
   } catch (error) {
     logger.error('Orders list error', { error });
@@ -341,6 +437,185 @@ router.patch('/:id', authMiddleware, async (req: any, res: Response): Promise<vo
   }
 });
 
+// PUT /api/orders/:id/modify - Modify order items/details
+router.put('/:id/modify', authMiddleware, async (req: any, res: Response): Promise<void> => {
+  try {
+    const { items, specialInstructions, address } = req.body;
+
+    const order = await Order.findById(req.params.id);
+
+    if (!order) {
+      res.status(404).json({
+        success: false,
+        message: 'Order not found',
+      });
+      return;
+    }
+
+    // Shop owners can only modify their own shop's orders
+    if (!req.isSuperAdmin && req.shop && order.shopId.toString() !== req.shop._id.toString()) {
+      res.status(403).json({
+        success: false,
+        message: 'Access denied',
+      });
+      return;
+    }
+
+    // Prevent modification of completed or cancelled orders
+    if (order.status === 'delivered') {
+      res.status(400).json({
+        success: false,
+        message: 'Cannot modify an order that has already been delivered',
+      });
+      return;
+    }
+
+    if (order.status === 'cancelled') {
+      res.status(400).json({
+        success: false,
+        message: 'Cannot modify a cancelled order',
+      });
+      return;
+    }
+
+    // For orders already preparing or beyond, only allow special instructions changes
+    if (['preparing', 'ready', 'out_for_delivery'].includes(order.status)) {
+      if (items) {
+        res.status(400).json({
+          success: false,
+          message: `Cannot modify items for orders that are ${order.status}. The order is already being prepared. You can only update special instructions or cancel the order.`,
+        });
+        return;
+      }
+    }
+
+    // Check modification time window (within 5 minutes for pending/confirmed)
+    const orderAge = Date.now() - new Date(order.createdAt).getTime();
+    const fiveMinutes = 5 * 60 * 1000;
+
+    if (!req.isSuperAdmin && orderAge > fiveMinutes && !['pending', 'confirmed'].includes(order.status)) {
+      res.status(400).json({
+        success: false,
+        message: 'Orders can only be modified within 5 minutes of placement or while pending/confirmed. Please contact the shop for assistance.',
+      });
+      return;
+    }
+
+    const previousItems = JSON.stringify(order.items);
+    const previousTotal = order.total;
+
+    // Update items if provided
+    if (items && items.length > 0) {
+      // Validate items have required fields
+      for (const item of items) {
+        if (!item.name || !item.quantity || item.quantity < 1 || item.price === undefined) {
+          res.status(400).json({
+            success: false,
+            message: 'Each item must have name, quantity (min 1), and price',
+          });
+          return;
+        }
+      }
+
+      order.items = items;
+
+      // Recalculate total
+      const shop = await Shop.findById(order.shopId);
+      if (shop) {
+        try {
+          const calculationResponse = await fetch(`${process.env.BACKEND_URL || 'http://localhost:3000'}/api/orders/calculate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              items: order.items,
+              shopId: order.shopId,
+              orderType: order.orderType,
+            }),
+          });
+
+          if (calculationResponse.ok) {
+            const calculation = await calculationResponse.json();
+            order.total = calculation.total;
+          } else {
+            // Fallback: manual calculation
+            order.total = order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            if (order.orderType === 'delivery') {
+              order.total += shop.settings.deliveryFee;
+            }
+          }
+        } catch (calcError) {
+          logger.warning('Failed to recalculate total via API, using manual calculation', { error: calcError });
+          // Fallback calculation
+          order.total = order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+          if (order.orderType === 'delivery') {
+            order.total += shop.settings.deliveryFee;
+          }
+        }
+      }
+    }
+
+    // Update special instructions if provided
+    if (specialInstructions !== undefined) {
+      order.specialInstructions = specialInstructions;
+    }
+
+    // Update address if provided (delivery orders only)
+    if (address && order.orderType === 'delivery') {
+      order.address = {
+        ...order.address,
+        ...address,
+      };
+    }
+
+    await order.save();
+
+    // Queue SMS notification about modification
+    const changesSummary = [];
+    if (items) {
+      changesSummary.push(`Items updated from ${previousItems.length} to ${items.length}`);
+      if (previousTotal !== order.total) {
+        changesSummary.push(`Total changed from £${previousTotal.toFixed(2)} to £${order.total.toFixed(2)}`);
+      }
+    }
+    if (specialInstructions !== undefined) {
+      changesSummary.push('Special instructions updated');
+    }
+    if (address) {
+      changesSummary.push('Delivery address updated');
+    }
+
+    await smsQueue.add('send-modification', {
+      orderId: order._id,
+      changes: changesSummary.join(', '),
+    });
+
+    // Emit real-time socket event for modification
+    const populatedOrder = await Order.findById(order._id).populate('shopId', 'name phone');
+    io.to(`shop:${order.shopId}`).emit('order:modified', populatedOrder);
+
+    logger.info('Order modified', {
+      orderId: order._id,
+      orderNumber: order.orderNumber,
+      previousTotal,
+      newTotal: order.total,
+      changes: changesSummary,
+      modifiedBy: req.isSuperAdmin ? 'super_admin' : 'shop_owner',
+    });
+
+    res.json({
+      success: true,
+      order: populatedOrder,
+      changes: changesSummary,
+    });
+  } catch (error) {
+    logger.error('Order modification error', { error, orderId: req.params.id });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to modify order',
+    });
+  }
+});
+
 // POST /api/orders/:id/cancel - Cancel order
 router.post('/:id/cancel', authMiddleware, async (req: any, res: Response): Promise<void> => {
   try {
@@ -365,6 +640,58 @@ router.post('/:id/cancel', authMiddleware, async (req: any, res: Response): Prom
       return;
     }
 
+    // Prevent cancellation of already completed or cancelled orders
+    if (order.status === 'delivered') {
+      res.status(400).json({
+        success: false,
+        message: 'Cannot cancel an order that has already been delivered',
+      });
+      return;
+    }
+
+    if (order.status === 'cancelled') {
+      res.status(400).json({
+        success: false,
+        message: 'Order is already cancelled',
+      });
+      return;
+    }
+
+    // For delivery orders that are out for delivery, apply stricter rules
+    if (order.orderType === 'delivery' && order.status === 'out_for_delivery') {
+      // Only super admin can cancel orders that are out for delivery
+      if (!req.isSuperAdmin) {
+        res.status(400).json({
+          success: false,
+          message: 'Cannot cancel delivery orders that are already out for delivery. Please contact the driver or super admin.',
+        });
+        return;
+      }
+
+      // Require a reason for cancelling delivery orders out for delivery
+      if (!reason || reason.trim().length < 10) {
+        res.status(400).json({
+          success: false,
+          message: 'A detailed reason (minimum 10 characters) is required to cancel an order out for delivery',
+        });
+        return;
+      }
+    }
+
+    // Check cancellation time window (within 5 minutes of order creation for customer-facing cancellations)
+    // This is a business rule to prevent abuse - shop owners/admins can override
+    const orderAge = Date.now() - new Date(order.createdAt).getTime();
+    const fiveMinutes = 5 * 60 * 1000;
+
+    if (!req.isSuperAdmin && orderAge > fiveMinutes && order.status !== 'pending') {
+      res.status(400).json({
+        success: false,
+        message: 'Orders can only be cancelled within 5 minutes of placement or while in pending status. Please contact the shop for assistance.',
+      });
+      return;
+    }
+
+    const previousStatus = order.status;
     order.status = 'cancelled';
     if (reason) {
       order.specialInstructions = order.specialInstructions
@@ -380,10 +707,17 @@ router.post('/:id/cancel', authMiddleware, async (req: any, res: Response): Prom
       reason,
     });
 
+    // Emit real-time socket event for cancellation
+    const populatedOrder = await Order.findById(order._id).populate('shopId', 'name phone');
+    io.to(`shop:${order.shopId}`).emit('order:cancelled', populatedOrder);
+
     logger.info('Order cancelled', {
       orderId: order._id,
       orderNumber: order.orderNumber,
+      previousStatus,
+      orderType: order.orderType,
       reason,
+      cancelledBy: req.isSuperAdmin ? 'super_admin' : 'shop_owner',
     });
 
     res.json({

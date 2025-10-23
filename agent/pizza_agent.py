@@ -15,6 +15,8 @@ from tools import (
     check_item_availability_impl,
     calculate_total_impl,
     submit_order_impl,
+    modify_order_impl,
+    cancel_order_impl,
     transfer_to_human_impl
 )
 
@@ -185,6 +187,70 @@ class PizzaOrderAgent(Agent):
             # Mark order as submitted
             self.state_manager.update_state({"order_submitted": True})
 
+        return result, message
+
+    @function_tool()
+    async def modify_order(
+        self,
+        _context: RunContext,
+        customer_phone: str,
+        order_number: int = None,
+        items: list = None,
+        special_instructions: str = None,
+    ) -> Dict[str, Any]:
+        """Modify an existing order by changing items or instructions.
+
+        Args:
+            customer_phone: Customer's phone number to look up their order
+            order_number: Optional order number (if customer knows it)
+            items: New list of items for the order (replaces existing items)
+            special_instructions: Updated special instructions
+        """
+        session = await self._get_http_session()
+        result = await modify_order_impl(
+            {
+                "customer_phone": customer_phone,
+                "order_number": order_number,
+                "items": items,
+                "special_instructions": special_instructions,
+                "modification_type": "items" if items else "instructions"
+            },
+            self.shop_config,
+            self.state_manager,
+            session
+        )
+
+        message = result.get("message", "")
+        return result, message
+
+    @function_tool()
+    async def cancel_order(
+        self,
+        _context: RunContext,
+        customer_phone: str,
+        order_number: int = None,
+        reason: str = None,
+    ) -> Dict[str, Any]:
+        """Cancel an existing order for the customer.
+
+        Args:
+            customer_phone: Customer's phone number to look up their order
+            order_number: Optional order number for confirmation (if customer knows it)
+            reason: Optional reason for cancellation
+        """
+        session = await self._get_http_session()
+        result = await cancel_order_impl(
+            {
+                "customer_phone": customer_phone,
+                "order_number": order_number,
+                "reason": reason or "Customer requested cancellation via phone"
+            },
+            self.shop_config,
+            self.state_manager,
+            session
+        )
+
+        message = result.get("message", "")
         return result, message
 
     @function_tool()

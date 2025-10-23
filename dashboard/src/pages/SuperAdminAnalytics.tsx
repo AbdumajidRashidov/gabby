@@ -6,7 +6,8 @@ import { useMemo, useState } from 'react';
 import { TrendingUp, TrendingDown, DollarSign, ShoppingBag, Target } from 'lucide-react';
 
 export function SuperAdminAnalytics() {
-  const { data: orders, isLoading: ordersLoading } = useOrders();
+  const { data: ordersData, isLoading: ordersLoading } = useOrders({ limit: 1000 });
+  const orders = ordersData?.orders || [];
   const { data: shops, isLoading: shopsLoading } = useShops();
   const [selectedPeriod, setSelectedPeriod] = useState<'7' | '30' | '90'>('30');
 

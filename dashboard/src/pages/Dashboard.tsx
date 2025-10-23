@@ -4,12 +4,14 @@ import { formatCurrency, formatOrderNumber } from '@/utils/formatters';
 import { ShoppingBag, DollarSign, TrendingUp, Clock } from 'lucide-react';
 
 export function Dashboard() {
-  const { data: orders, isLoading } = useOrders();
+  const { data: ordersData, isLoading } = useOrders({ limit: 100 });
 
-  const todayOrders = orders?.filter(order => {
+  const orders = ordersData?.orders || [];
+
+  const todayOrders = orders.filter(order => {
     const today = new Date().toDateString();
     return new Date(order.createdAt).toDateString() === today;
-  }) || [];
+  });
 
   const todayRevenue = todayOrders.reduce((sum, order) => sum + order.total, 0);
   const pendingOrders = todayOrders.filter(o => o.status === 'pending');

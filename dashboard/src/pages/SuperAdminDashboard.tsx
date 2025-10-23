@@ -6,7 +6,8 @@ import { formatCurrency } from '@/utils/formatters';
 import { useMemo } from 'react';
 
 export function SuperAdminDashboard() {
-  const { data: orders, isLoading: ordersLoading } = useOrders();
+  const { data: ordersData, isLoading: ordersLoading } = useOrders({ limit: 1000 });
+  const orders = ordersData?.orders || [];
   const { data: shops, isLoading: shopsLoading } = useShops();
 
   const metrics = useMemo(() => {

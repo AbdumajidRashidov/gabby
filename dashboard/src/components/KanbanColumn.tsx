@@ -11,7 +11,7 @@ interface KanbanColumnProps {
   isUpdating?: boolean;
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = ({ id, title, color, orders, isUpdating }) => {
+const KanbanColumn: React.FC<KanbanColumnProps> = ({ id, title, color, orders }) => {
   const { setNodeRef, isOver } = useDroppable({
     id,
   });

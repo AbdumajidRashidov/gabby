@@ -404,6 +404,344 @@ async def submit_order_impl(
         }
 
 
+async def modify_order_impl(
+    args: Dict[str, Any],
+    shop_config: Dict[str, Any],
+    _state_manager: OrderStateManager,
+    session: aiohttp.ClientSession
+) -> Dict[str, Any]:
+    """Modify an existing order by adding/removing items or updating details"""
+    try:
+        customer_phone = args.get("customer_phone", "").strip()
+        order_number = args.get("order_number")
+        modification_type = args.get("modification_type", "items")  # items, instructions, address
+        new_items = args.get("items")  # For item modifications
+        special_instructions = args.get("special_instructions")  # For instruction updates
+        address = args.get("address")  # For address updates
+
+        # Format phone to UK standard
+        formatted_phone = format_uk_phone(customer_phone)
+
+        logger.info("modifying_order", phone=formatted_phone, order_number=order_number, type=modification_type)
+
+        # Extract shop_id
+        shop_id = shop_config.get("_id") or shop_config.get("id")
+        if isinstance(shop_id, dict):
+            shop_id = shop_id.get("$oid") or str(shop_id)
+        elif shop_id:
+            shop_id = str(shop_id)
+
+        if not shop_id:
+            logger.error("no_shop_id_for_modification")
+            return {
+                "success": False,
+                "message": "Sorry, I'm having trouble accessing the system right now. Let me transfer you to someone who can help."
+            }
+
+        # Search for recent orders by phone number
+        async with session.get(
+            f"{config.backend_url}/api/orders",
+            params={
+                "shopId": shop_id,
+                "search": formatted_phone,
+                "limit": 5,
+                "sortBy": "createdAt",
+                "sortOrder": "desc"
+            }
+        ) as response:
+            if response.status != 200:
+                logger.error("failed_to_search_orders_for_modification", status=response.status)
+                return {
+                    "success": False,
+                    "message": "I'm having trouble finding your order. Let me transfer you to someone who can help."
+                }
+
+            data = await response.json()
+            orders = data.get("orders", [])
+
+            if not orders:
+                return {
+                    "success": False,
+                    "message": "I couldn't find any recent orders for this phone number. Could you check the number is correct?"
+                }
+
+            # Filter to only modifiable orders (not delivered or cancelled)
+            modifiable_orders = [
+                order for order in orders
+                if order.get("status") not in ["delivered", "cancelled"]
+            ]
+
+            if not modifiable_orders:
+                return {
+                    "success": False,
+                    "message": "I found your previous orders, but they can't be modified anymore. Is there anything else I can help you with?"
+                }
+
+            # Find the target order
+            target_order = None
+            if order_number:
+                for order in modifiable_orders:
+                    if order.get("orderNumber") == int(order_number):
+                        target_order = order
+                        break
+
+                if not target_order:
+                    return {
+                        "success": False,
+                        "message": f"I couldn't find order #{order_number}. Your modifiable orders are: {', '.join(['#' + str(o.get('orderNumber')) for o in modifiable_orders])}."
+                    }
+            else:
+                if len(modifiable_orders) == 1:
+                    target_order = modifiable_orders[0]
+                else:
+                    order_list = ", ".join([f"#{o.get('orderNumber')}" for o in modifiable_orders])
+                    return {
+                        "success": False,
+                        "needs_clarification": True,
+                        "modifiable_orders": [o.get("orderNumber") for o in modifiable_orders],
+                        "message": f"I found {len(modifiable_orders)} orders: {order_list}. Which one would you like to modify?"
+                    }
+
+            order_id = target_order.get("_id")
+            order_num = target_order.get("orderNumber")
+            order_status = target_order.get("status")
+
+            # Check if order is too far along for item modifications
+            if modification_type == "items" and order_status in ["preparing", "ready", "out_for_delivery"]:
+                return {
+                    "success": False,
+                    "message": f"Order #{order_num} is already {order_status}, so I can't change the items anymore. I can update special instructions or you can cancel and place a new order. What would you prefer?"
+                }
+
+            logger.info("attempting_modification", order_id=order_id, order_number=order_num, status=order_status)
+
+            # Build modification payload
+            modification_payload = {}
+            if new_items:
+                modification_payload["items"] = new_items
+            if special_instructions is not None:
+                modification_payload["specialInstructions"] = special_instructions
+            if address:
+                modification_payload["address"] = address
+
+            if not modification_payload:
+                return {
+                    "success": False,
+                    "message": "I didn't receive any changes to make. What would you like to modify?"
+                }
+
+            # Call backend modification endpoint
+            async with session.put(
+                f"{config.backend_url}/api/orders/{order_id}/modify",
+                json=modification_payload
+            ) as modify_response:
+                result = await modify_response.json()
+
+                if result.get("success"):
+                    logger.info("order_modified_successfully", order_number=order_num)
+
+                    modified_order = result.get("order", target_order)
+                    changes = result.get("changes", [])
+                    new_total = modified_order.get("total", target_order.get("total"))
+
+                    return {
+                        "success": True,
+                        "order_number": order_num,
+                        "new_total": new_total,
+                        "changes": changes,
+                        "message": f"I've updated order #{order_num}. {' '.join(changes)}. Your new total is £{new_total:.2f}. You'll receive a confirmation text shortly."
+                    }
+                else:
+                    # Modification failed
+                    error_message = result.get("message", "Unknown error")
+                    logger.warning("order_modification_failed", order_number=order_num, error=error_message)
+
+                    # Handle specific error cases
+                    if "5 minutes" in error_message.lower() or "time" in error_message.lower():
+                        return {
+                            "success": False,
+                            "message": f"Order #{order_num} has passed the modification window. Let me transfer you to the shop who can help."
+                        }
+                    elif "preparing" in error_message.lower() or "ready" in error_message.lower():
+                        return {
+                            "success": False,
+                            "message": f"Order #{order_num} is already being prepared, so I can't change the items. I can update special instructions or you can cancel and reorder. What would you like?"
+                        }
+                    else:
+                        return {
+                            "success": False,
+                            "message": f"I couldn't modify this order. Let me transfer you to someone who can help."
+                        }
+
+    except Exception as e:
+        logger.error("modify_order_error", error=str(e))
+        return {
+            "success": False,
+            "message": "Sorry, I'm having trouble modifying your order. Let me transfer you to someone who can help."
+        }
+
+
+async def cancel_order_impl(
+    args: Dict[str, Any],
+    shop_config: Dict[str, Any],
+    _state_manager: OrderStateManager,
+    session: aiohttp.ClientSession
+) -> Dict[str, Any]:
+    """Cancel an existing order by looking up customer's phone number"""
+    try:
+        customer_phone = args.get("customer_phone", "").strip()
+        order_number = args.get("order_number")  # Optional - for confirmation
+        reason = args.get("reason", "Customer requested cancellation via phone")
+
+        # Format phone to UK standard
+        formatted_phone = format_uk_phone(customer_phone)
+
+        logger.info("cancelling_order", phone=formatted_phone, order_number=order_number)
+
+        # Extract shop_id
+        shop_id = shop_config.get("_id") or shop_config.get("id")
+        if isinstance(shop_id, dict):
+            shop_id = shop_id.get("$oid") or str(shop_id)
+        elif shop_id:
+            shop_id = str(shop_id)
+
+        if not shop_id:
+            logger.error("no_shop_id_for_cancellation")
+            return {
+                "success": False,
+                "message": "Sorry, I'm having trouble accessing the system right now. Let me transfer you to someone who can help."
+            }
+
+        # Search for recent orders by phone number
+        async with session.get(
+            f"{config.backend_url}/api/orders",
+            params={
+                "shopId": shop_id,
+                "search": formatted_phone,
+                "limit": 5,
+                "sortBy": "createdAt",
+                "sortOrder": "desc"
+            }
+        ) as response:
+            if response.status != 200:
+                logger.error("failed_to_search_orders", status=response.status)
+                return {
+                    "success": False,
+                    "message": "I'm having trouble finding your order. Let me transfer you to someone who can help."
+                }
+
+            data = await response.json()
+            orders = data.get("orders", [])
+
+            if not orders:
+                return {
+                    "success": False,
+                    "message": f"I couldn't find any recent orders for this phone number. Could you check the number is correct, or would you like me to transfer you to someone who can help?"
+                }
+
+            # Filter to only active orders (not already delivered or cancelled)
+            active_orders = [
+                order for order in orders
+                if order.get("status") not in ["delivered", "cancelled"]
+            ]
+
+            if not active_orders:
+                return {
+                    "success": False,
+                    "message": "I found your previous orders, but they've already been completed or cancelled. Is there anything else I can help you with?"
+                }
+
+            # If order_number provided, find that specific order
+            target_order = None
+            if order_number:
+                for order in active_orders:
+                    if order.get("orderNumber") == int(order_number):
+                        target_order = order
+                        break
+
+                if not target_order:
+                    # Order number doesn't match active orders
+                    return {
+                        "success": False,
+                        "message": f"I couldn't find order #{order_number} in your active orders. Your active orders are: {', '.join(['#' + str(o.get('orderNumber')) for o in active_orders])}. Which one would you like to cancel?"
+                    }
+            else:
+                # No order number - if there's only one active order, use it
+                if len(active_orders) == 1:
+                    target_order = active_orders[0]
+                else:
+                    # Multiple active orders - need clarification
+                    order_list = ", ".join([f"#{o.get('orderNumber')}" for o in active_orders])
+                    return {
+                        "success": False,
+                        "needs_clarification": True,
+                        "active_orders": [o.get("orderNumber") for o in active_orders],
+                        "message": f"I found {len(active_orders)} active orders for this number: {order_list}. Which order number would you like to cancel?"
+                    }
+
+            # We have the target order - attempt cancellation
+            order_id = target_order.get("_id")
+            order_num = target_order.get("orderNumber")
+            order_status = target_order.get("status")
+
+            logger.info("attempting_cancellation", order_id=order_id, order_number=order_num, status=order_status)
+
+            async with session.post(
+                f"{config.backend_url}/api/orders/{order_id}/cancel",
+                json={"reason": reason}
+            ) as cancel_response:
+                result = await cancel_response.json()
+
+                if result.get("success"):
+                    logger.info("order_cancelled_successfully", order_number=order_num)
+
+                    # Get order details for confirmation
+                    items_count = len(target_order.get("items", []))
+                    total = target_order.get("total", 0)
+
+                    return {
+                        "success": True,
+                        "order_number": order_num,
+                        "total": total,
+                        "items_count": items_count,
+                        "message": f"I've cancelled order #{order_num} for £{total:.2f}. You should receive a confirmation text shortly. Is there anything else I can help you with?"
+                    }
+                else:
+                    # Cancellation failed - get the reason from backend
+                    error_message = result.get("message", "Unknown error")
+                    logger.warning("order_cancellation_failed", order_number=order_num, error=error_message)
+
+                    # Handle specific error cases
+                    if "out for delivery" in error_message.lower():
+                        return {
+                            "success": False,
+                            "message": f"I'm sorry, but order #{order_num} is already out for delivery. I can transfer you to a manager who may be able to contact the driver. Would you like me to do that?"
+                        }
+                    elif "5 minutes" in error_message.lower() or "time" in error_message.lower():
+                        return {
+                            "success": False,
+                            "message": f"I'm sorry, but order #{order_num} has passed the cancellation window. Let me transfer you to the shop manager who can help you with this."
+                        }
+                    elif "delivered" in error_message.lower():
+                        return {
+                            "success": False,
+                            "message": f"Order #{order_num} has already been delivered, so I can't cancel it. Is there something wrong with your order? Let me transfer you to someone who can help."
+                        }
+                    else:
+                        # Generic error
+                        return {
+                            "success": False,
+                            "message": f"I'm unable to cancel this order automatically. Let me transfer you to someone who can help. The system said: {error_message}"
+                        }
+
+    except Exception as e:
+        logger.error("cancel_order_error", error=str(e))
+        return {
+            "success": False,
+            "message": "Sorry, I'm having trouble cancelling your order. Let me transfer you to someone who can help right away."
+        }
+
+
 async def transfer_to_human_impl(
     args: Dict[str, Any],
     _shop_config: Dict[str, Any],

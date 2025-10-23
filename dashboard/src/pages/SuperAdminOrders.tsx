@@ -1,17 +1,36 @@
 import { useOrders } from '@/hooks/useOrders';
 import { useShops } from '@/hooks/useShops';
+import { useDebounce } from '@/hooks/useDebounce';
 import { Card } from '@/components/ui/Card';
 import { formatCurrency, formatOrderNumber, getRelativeTime } from '@/utils/formatters';
 import { Truck, Store, ShoppingBag, Search, Filter } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 
 export function SuperAdminOrders() {
-  const { data: orders, isLoading: ordersLoading } = useOrders();
-  const { data: shops, isLoading: shopsLoading } = useShops();
-
+  const [page, setPage] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [shopFilter, setShopFilter] = useState<string>('all');
+
+  // Debounce search query to avoid excessive API calls
+  const debouncedSearch = useDebounce(searchQuery, 500);
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, statusFilter, shopFilter]);
+
+  const { data: ordersData, isLoading: ordersLoading } = useOrders({
+    page,
+    limit: 50,
+    status: statusFilter !== 'all' ? statusFilter as any : undefined,
+    shopId: shopFilter !== 'all' ? shopFilter : undefined,
+    search: debouncedSearch || undefined,
+  });
+  const { data: shops, isLoading: shopsLoading } = useShops();
+
+  const orders = ordersData?.orders || [];
+  const pagination = ordersData?.pagination;
 
   // Create a map of shop IDs to shop names
   const shopMap = useMemo(() => {
@@ -19,27 +38,8 @@ export function SuperAdminOrders() {
     return new Map(shops.map((shop: any) => [shop._id, shop.name]));
   }, [shops]);
 
-  // Filter orders
-  const filteredOrders = useMemo(() => {
-    if (!orders) return [];
-
-    return orders.filter((order: any) => {
-      // Search filter
-      const matchesSearch =
-        searchQuery === '' ||
-        order.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        order.customerPhone.includes(searchQuery) ||
-        order.orderNumber.toString().includes(searchQuery);
-
-      // Status filter
-      const matchesStatus = statusFilter === 'all' || order.status === statusFilter;
-
-      // Shop filter
-      const matchesShop = shopFilter === 'all' || order.shopId === shopFilter;
-
-      return matchesSearch && matchesStatus && matchesShop;
-    });
-  }, [orders, searchQuery, statusFilter, shopFilter]);
+  // No client-side filtering needed anymore - all done server-side
+  const filteredOrders = orders;
 
   const isLoading = ordersLoading || shopsLoading;
 
@@ -61,7 +61,8 @@ export function SuperAdminOrders() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">All Orders</h1>
           <p className="text-gray-600 mt-1">
-            {filteredOrders.length} of {orders?.length || 0} orders
+            Showing {filteredOrders.length} orders on page {pagination?.currentPage || 1} of {pagination?.totalPages || 1}
+            {' '}({pagination?.totalCount || 0} total)
           </p>
         </div>
       </div>
@@ -75,8 +76,13 @@ export function SuperAdminOrders() {
             placeholder="Search by customer, phone, or order number..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            className="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
           />
+          {searchQuery && searchQuery !== debouncedSearch && (
+            <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-purple-600"></div>
+            </div>
+          )}
         </div>
 
         <div className="flex gap-4">
@@ -230,6 +236,80 @@ export function SuperAdminOrders() {
             </Card>
           ))}
         </div>
+      )}
+
+      {/* Pagination */}
+      {pagination && pagination.totalPages > 1 && (
+          <div className="flex items-center justify-between px-4 py-3 bg-white border-t border-gray-200 sm:px-6 rounded-b-lg">
+            <div className="flex justify-between flex-1 sm:hidden">
+              <button
+                onClick={() => setPage(page - 1)}
+                disabled={!pagination.hasPrevPage}
+                className="relative inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Previous
+              </button>
+              <button
+                onClick={() => setPage(page + 1)}
+                disabled={!pagination.hasNextPage}
+                className="relative ml-3 inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Next
+              </button>
+            </div>
+            <div className="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm text-gray-700">
+                  Showing page <span className="font-medium">{pagination.currentPage}</span> of{' '}
+                  <span className="font-medium">{pagination.totalPages}</span>
+                  {' '}({pagination.totalCount} total orders)
+                </p>
+              </div>
+              <div>
+                <nav className="isolate inline-flex -space-x-px rounded-md shadow-sm" aria-label="Pagination">
+                  <button
+                    onClick={() => setPage(page - 1)}
+                    disabled={!pagination.hasPrevPage}
+                    className="relative inline-flex items-center rounded-l-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <span className="sr-only">Previous</span>
+                    <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path fillRule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clipRule="evenodd" />
+                    </svg>
+                  </button>
+
+                  {/* Page numbers */}
+                  {Array.from({ length: Math.min(pagination.totalPages, 5) }, (_, i) => {
+                    const pageNum = i + 1;
+                    return (
+                      <button
+                        key={pageNum}
+                        onClick={() => setPage(pageNum)}
+                        className={`relative inline-flex items-center px-4 py-2 text-sm font-semibold ${
+                          pageNum === pagination.currentPage
+                            ? 'z-10 bg-purple-600 text-white focus:z-20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-600'
+                            : 'text-gray-900 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0'
+                        }`}
+                      >
+                        {pageNum}
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    onClick={() => setPage(page + 1)}
+                    disabled={!pagination.hasNextPage}
+                    className="relative inline-flex items-center rounded-r-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <span className="sr-only">Next</span>
+                    <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path fillRule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clipRule="evenodd" />
+                    </svg>
+                  </button>
+                </nav>
+              </div>
+            </div>
+          </div>
       )}
     </div>
   );

@@ -9,7 +9,7 @@ import { format, subDays, startOfDay } from 'date-fns';
 type TimeRange = '7days' | '30days' | '90days';
 
 export function Analytics() {
-  const { data: allOrders, isLoading } = useOrders();
+  const { data: ordersData, isLoading } = useOrders({ limit: 1000 }); // Get more for analytics
   const [timeRange, setTimeRange] = useState<TimeRange>('30days');
 
   if (isLoading) {
@@ -23,12 +23,14 @@ export function Analytics() {
     );
   }
 
+  const allOrders = ordersData?.orders || [];
+
   // Filter orders by time range
   const daysMap = { '7days': 7, '30days': 30, '90days': 90 };
   const days = daysMap[timeRange];
   const startDate = startOfDay(subDays(new Date(), days));
 
-  const orders = (allOrders || []).filter((order) => {
+  const orders = allOrders.filter((order) => {
     const orderDate = new Date(order.createdAt);
     return orderDate >= startDate;
   });

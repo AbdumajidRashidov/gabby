@@ -9,7 +9,15 @@ import axios from 'axios';
 const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
 
 // Queue definitions
-export const orderQueue = new Bull('order-processing', redisUrl);
+export const orderQueue = new Bull('order-processing', redisUrl, {
+  defaultJobOptions: {
+    attempts: 3,
+    backoff: {
+      type: 'exponential',
+      delay: 2000,
+    },
+  },
+});
 export const printQueue = new Bull('printer', redisUrl, {
   defaultJobOptions: {
     attempts: 3,
@@ -21,10 +29,10 @@ export const printQueue = new Bull('printer', redisUrl, {
 });
 export const smsQueue = new Bull('sms', redisUrl, {
   defaultJobOptions: {
-    attempts: 2,
+    attempts: 3,
     backoff: {
-      type: 'fixed',
-      delay: 5000,
+      type: 'exponential',
+      delay: 3000,
     },
   },
 });
@@ -46,18 +54,44 @@ orderQueue.process('process-order', async (job) => {
     // Call POS webhook if configured
     if (shop.posWebhook) {
       try {
-        await axios.post(shop.posWebhook, {
-          orderId: order._id,
-          orderNumber: order.orderNumber,
-          items: order.items,
-          total: order.total,
-          orderType: order.orderType,
-          customerName: order.customerName,
-          customerPhone: order.customerPhone,
+        await axios.post(
+          shop.posWebhook,
+          {
+            orderId: order._id,
+            orderNumber: order.orderNumber,
+            items: order.items,
+            total: order.total,
+            orderType: order.orderType,
+            customerName: order.customerName,
+            customerPhone: order.customerPhone,
+            address: order.address,
+            specialInstructions: order.specialInstructions,
+          },
+          {
+            timeout: 10000, // 10 second timeout
+            headers: {
+              'Content-Type': 'application/json',
+            },
+          }
+        );
+        logger.info('POS webhook called successfully', {
+          orderId,
+          webhook: shop.posWebhook,
+          attempt: job.attemptsMade + 1,
         });
-        logger.info('POS webhook called', { orderId, webhook: shop.posWebhook });
-      } catch (error) {
-        logger.error('POS webhook failed', { orderId, error });
+      } catch (error: any) {
+        logger.error('POS webhook failed', {
+          orderId,
+          webhook: shop.posWebhook,
+          attempt: job.attemptsMade + 1,
+          error: error.message,
+          statusCode: error.response?.status,
+        });
+        // Throw error to trigger retry if attempts remain
+        if (job.attemptsMade < 2) {
+          throw new Error(`POS webhook failed: ${error.message}`);
+        }
+        // After all retries exhausted, just log (don't fail the order)
       }
     }
 
@@ -103,15 +137,34 @@ printQueue.process('print-order', async (job) => {
 smsQueue.process('send-confirmation', async (job) => {
   const { orderId } = job.data;
 
-  logger.info('Sending confirmation SMS', { orderId, jobId: job.id });
+  logger.info('Sending confirmation SMS', {
+    orderId,
+    jobId: job.id,
+    attempt: job.attemptsMade + 1,
+  });
 
   try {
     await SMSService.sendOrderConfirmation(orderId);
     await SMSService.sendShopNotification(orderId);
     return { orderId, status: 'sent' };
-  } catch (error) {
-    logger.error('SMS confirmation failed', { orderId, error });
-    throw error;
+  } catch (error: any) {
+    logger.error('SMS confirmation failed', {
+      orderId,
+      error: error.message,
+      attempt: job.attemptsMade + 1,
+      isRecoverable: error.isRecoverable,
+    });
+
+    // Only retry if error is recoverable and attempts remain
+    if (error.isRecoverable !== false && job.attemptsMade < 2) {
+      throw error;
+    }
+
+    // Don't retry non-recoverable errors or after exhausting attempts
+    logger.warn('SMS confirmation will not be retried', {
+      orderId,
+      reason: error.isRecoverable === false ? 'non-recoverable' : 'max-attempts',
+    });
   }
 });
 

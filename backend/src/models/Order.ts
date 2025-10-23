@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
+import { getNextSequence } from './Counter';
 
 export interface IOrder extends Document {
   orderNumber: number;
@@ -103,17 +104,32 @@ const orderSchema = new Schema<IOrder>(
   }
 );
 
-// Auto-increment orderNumber
+// Auto-increment orderNumber using atomic counter
+// This prevents race conditions when multiple orders are created simultaneously
 orderSchema.pre('save', async function (next) {
   if (!this.orderNumber) {
-    const lastOrder = await mongoose.model('Order').findOne({}, {}, { sort: { orderNumber: -1 } });
-    this.orderNumber = lastOrder ? lastOrder.orderNumber + 1 : 1000;
+    this.orderNumber = await getNextSequence('orderNumber');
   }
   next();
 });
 
-// Additional composite index for common queries
+// Indexes for query optimization
+// 1. Compound index for shop orders sorted by date (most common query)
 orderSchema.index({ shopId: 1, createdAt: -1 });
+
+// 2. Compound index for filtering by shop and status
+orderSchema.index({ shopId: 1, status: 1, createdAt: -1 });
+
+// 3. Single field index for status filtering across all shops
 orderSchema.index({ status: 1 });
+
+// 4. Text index for search functionality
+orderSchema.index({
+  customerName: 'text',
+  customerPhone: 'text',
+});
+
+// 5. Index for order number lookups (already unique, but explicit for clarity)
+// Note: orderNumber already has unique: true which creates an index
 
 export default mongoose.model<IOrder>('Order', orderSchema);

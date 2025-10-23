@@ -10,18 +10,46 @@ import { AuthenticatedRequest } from '../types';
 const router = Router();
 
 const createShopSchema = z.object({
-  name: z.string().min(1),
-  phone: z.string().regex(/^\+44\d{10}$/),
-  email: z.string().email(),
-  ownerMobile: z.string().regex(/^\+44\d{10}$/),
+  name: z.string().min(1, 'Shop name is required'),
+  phone: z.string().regex(/^\+44\d{10}$/, 'Phone must be in format +44xxxxxxxxxx'),
+  email: z.string().email('Invalid email address'),
+  ownerMobile: z.string().regex(/^\+44\d{10}$/, 'Owner mobile must be in format +44xxxxxxxxxx'),
   menu: z.array(z.any()).optional(),
   deliveryAreas: z.array(z.string()).optional(),
   settings: z
     .object({
-      minimumDeliveryOrder: z.number().optional(),
-      deliveryFee: z.number().optional(),
-      estimatedDeliveryTime: z.number().optional(),
-      estimatedCollectionTime: z.number().optional(),
+      minimumDeliveryOrder: z.number().min(0, 'Minimum order must be positive').optional(),
+      deliveryFee: z.number().min(0, 'Delivery fee must be positive').optional(),
+      estimatedDeliveryTime: z.number().min(1, 'Delivery time must be at least 1 minute').optional(),
+      estimatedCollectionTime: z.number().min(1, 'Collection time must be at least 1 minute').optional(),
+    })
+    .optional(),
+});
+
+const updateShopSchema = z.object({
+  name: z.string().min(1, 'Shop name is required').optional(),
+  phone: z.string().regex(/^\+44\d{10}$/, 'Phone must be in format +44xxxxxxxxxx').optional(),
+  email: z.string().email('Invalid email address').optional(),
+  ownerMobile: z.string().regex(/^\+44\d{10}$/, 'Owner mobile must be in format +44xxxxxxxxxx').optional(),
+  menu: z.array(z.any()).optional(),
+  deliveryAreas: z.array(z.string()).optional(),
+  openingHours: z.any().optional(),
+  printerConfig: z
+    .object({
+      type: z.enum(['network', 'usb']),
+      host: z.string().optional(),
+      port: z.number().optional(),
+      devicePath: z.string().optional(),
+    })
+    .optional(),
+  posWebhook: z.string().url('Invalid webhook URL').optional(),
+  settings: z
+    .object({
+      minimumDeliveryOrder: z.number().min(0, 'Minimum order must be positive').optional(),
+      deliveryFee: z.number().min(0, 'Delivery fee must be positive').optional(),
+      estimatedDeliveryTime: z.number().min(1, 'Delivery time must be at least 1 minute').optional(),
+      estimatedCollectionTime: z.number().min(1, 'Collection time must be at least 1 minute').optional(),
+      acceptingOrders: z.boolean().optional(),
     })
     .optional(),
 });
@@ -72,8 +100,17 @@ router.post('/', validateRequest(createShopSchema), async (req: Request, res: Re
 });
 
 // GET /api/shops/:id - Get shop by ID
-router.get('/:id', async (req: Request, res: Response): Promise<void> => {
+router.get('/:id', authMiddleware, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
+    // Shop owners can only view their own shop
+    if (!req.isSuperAdmin && req.shop?._id?.toString() !== req.params.id) {
+      res.status(403).json({
+        success: false,
+        message: 'Forbidden: You can only view your own shop',
+      });
+      return;
+    }
+
     const shop = await Shop.findById(req.params.id);
 
     if (!shop) {
@@ -98,11 +135,23 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
 });
 
 // GET /api/shops - List all shops
-router.get('/', authMiddleware, async (req: Request, res: Response): Promise<void> => {
+router.get('/', authMiddleware, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
+    let shops;
+
     // Super admin can see all shops with API keys
-    // Regular shop owners only see their own shop with API key
-    const shops = await Shop.find();
+    if (req.isSuperAdmin) {
+      shops = await Shop.find();
+    } else if (req.shop) {
+      // Regular shop owners only see their own shop
+      shops = [req.shop];
+    } else {
+      res.status(401).json({
+        success: false,
+        message: 'Unauthorized',
+      });
+      return;
+    }
 
     res.json({
       success: true,
@@ -119,46 +168,94 @@ router.get('/', authMiddleware, async (req: Request, res: Response): Promise<voi
 });
 
 // PATCH /api/shops/:id - Update shop
-router.patch('/:id', authMiddleware, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
-  try {
-    // Shop owners can only update their own shop
-    if (!req.isSuperAdmin && req.shop?._id?.toString() !== req.params.id) {
-      res.status(403).json({
-        success: false,
-        message: 'Forbidden: You can only update your own shop',
+router.patch(
+  '/:id',
+  authMiddleware,
+  validateRequest(updateShopSchema),
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      // Shop owners can only update their own shop
+      if (!req.isSuperAdmin && req.shop?._id?.toString() !== req.params.id) {
+        res.status(403).json({
+          success: false,
+          message: 'Forbidden: You can only update your own shop',
+        });
+        return;
+      }
+
+      const updates = req.body;
+
+      // Prevent updating protected fields
+      delete updates.apiKey;
+      delete updates._id;
+      delete updates.createdAt;
+      delete updates.updatedAt;
+
+      // If phone or email is being updated, check for uniqueness
+      if (updates.phone) {
+        const existingShop = await Shop.findOne({
+          phone: updates.phone,
+          _id: { $ne: req.params.id },
+        });
+        if (existingShop) {
+          res.status(400).json({
+            success: false,
+            message: 'Phone number already in use by another shop',
+          });
+          return;
+        }
+      }
+
+      if (updates.email) {
+        const existingShop = await Shop.findOne({
+          email: updates.email,
+          _id: { $ne: req.params.id },
+        });
+        if (existingShop) {
+          res.status(400).json({
+            success: false,
+            message: 'Email already in use by another shop',
+          });
+          return;
+        }
+      }
+
+      const shop = await Shop.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
+
+      if (!shop) {
+        res.status(404).json({
+          success: false,
+          message: 'Shop not found',
+        });
+        return;
+      }
+
+      logger.info('Shop updated', { shopId: shop._id, isSuperAdmin: req.isSuperAdmin });
+
+      res.json({
+        success: true,
+        shop,
       });
-      return;
-    }
+    } catch (error: any) {
+      logger.error('Shop update error', { error, shopId: req.params.id });
 
-    const updates = req.body;
+      // Handle Mongoose validation errors
+      if (error.name === 'ValidationError') {
+        res.status(400).json({
+          success: false,
+          message: 'Validation error',
+          errors: Object.values(error.errors).map((e: any) => e.message),
+        });
+        return;
+      }
 
-    // Prevent updating apiKey directly
-    delete updates.apiKey;
-
-    const shop = await Shop.findByIdAndUpdate(req.params.id, updates, { new: true });
-
-    if (!shop) {
-      res.status(404).json({
+      res.status(500).json({
         success: false,
-        message: 'Shop not found',
+        message: 'Failed to update shop',
       });
-      return;
     }
-
-    logger.info('Shop updated', { shopId: shop._id, isSuperAdmin: req.isSuperAdmin });
-
-    res.json({
-      success: true,
-      shop,
-    });
-  } catch (error) {
-    logger.error('Shop update error', { error, shopId: req.params.id });
-    res.status(500).json({
-      success: false,
-      message: 'Failed to update shop',
-    });
   }
-});
+);
 
 // DELETE /api/shops/:id - Delete shop
 router.delete('/:id', authMiddleware, async (req: AuthenticatedRequest, res: Response): Promise<void> => {

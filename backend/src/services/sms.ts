@@ -27,7 +27,10 @@ export class SMSService {
     try {
       const order = await Order.findById(orderId).populate('shopId');
       if (!order) {
-        throw new Error('Order not found');
+        // Non-recoverable error - order doesn't exist
+        const error = new Error('Order not found');
+        (error as any).isRecoverable = false;
+        throw error;
       }
 
       const shop = order.shopId as any;
@@ -54,8 +57,27 @@ export class SMSService {
         orderNumber: order.orderNumber,
         to: order.customerPhone,
       });
-    } catch (error) {
-      logger.error('Failed to send order confirmation SMS', { orderId, error });
+    } catch (error: any) {
+      logger.error('Failed to send order confirmation SMS', { orderId, error: error.message });
+
+      // Check if error is recoverable (network issues, rate limits, etc.)
+      const isRecoverable =
+        error.isRecoverable !== false && // Not explicitly marked non-recoverable
+        (error.code === 'ECONNREFUSED' ||
+         error.code === 'ETIMEDOUT' ||
+         error.status === 429 || // Rate limit
+         error.status >= 500); // Server errors
+
+      if (!isRecoverable) {
+        logger.warn('SMS error is non-recoverable, will not retry', {
+          orderId,
+          errorCode: error.code,
+          errorStatus: error.status,
+        });
+      }
+
+      // Mark error as non-recoverable so queue doesn't retry
+      error.isRecoverable = isRecoverable;
       throw error;
     }
   }

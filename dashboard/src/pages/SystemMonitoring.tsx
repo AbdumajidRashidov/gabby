@@ -15,7 +15,8 @@ import {
 
 export function SystemMonitoring() {
   const { data: shops, isLoading: shopsLoading } = useShops();
-  const { data: orders, isLoading: ordersLoading } = useOrders();
+  const { data: ordersData, isLoading: ordersLoading } = useOrders({ limit: 1000 });
+  const orders = ordersData?.orders || [];
 
   const systemHealth = useMemo(() => {
     if (!shops || !orders) return null;

@@ -1,13 +1,41 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
+export interface IMenuItem {
+  id: string;
+  name: string;
+  description?: string;
+  category: 'pizza' | 'sides' | 'drinks' | 'desserts';
+  sizes?: Record<string, number>;
+  price?: number;
+  available: boolean;
+  imageUrl?: string;
+}
+
+export interface IDayHours {
+  open: string;
+  close: string;
+  closed: boolean;
+}
+
+export interface IOpeningHours {
+  monday?: IDayHours;
+  tuesday?: IDayHours;
+  wednesday?: IDayHours;
+  thursday?: IDayHours;
+  friday?: IDayHours;
+  saturday?: IDayHours;
+  sunday?: IDayHours;
+  [key: string]: IDayHours | undefined;
+}
+
 export interface IShop extends Document {
   name: string;
   phone: string;
   email: string;
   ownerMobile: string;
-  menu: any[];
+  menu: IMenuItem[];
   deliveryAreas: string[];
-  openingHours: any;
+  openingHours: IOpeningHours;
   printerConfig?: {
     type: 'network' | 'usb';
     host?: string;
@@ -52,7 +80,22 @@ const shopSchema = new Schema<IShop>(
       match: /^\+44\d{10}$/,
     },
     menu: {
-      type: [Object],
+      type: [
+        {
+          id: { type: String, required: true },
+          name: { type: String, required: true },
+          description: String,
+          category: {
+            type: String,
+            enum: ['pizza', 'sides', 'drinks', 'desserts'],
+            required: true,
+          },
+          sizes: Schema.Types.Mixed, // Record<string, number>
+          price: Number,
+          available: { type: Boolean, default: true },
+          imageUrl: String,
+        },
+      ],
       default: [],
     },
     deliveryAreas: {
@@ -60,7 +103,7 @@ const shopSchema = new Schema<IShop>(
       default: [],
     },
     openingHours: {
-      type: Schema.Types.Mixed,
+      type: Schema.Types.Mixed, // Complex nested structure
       default: {},
     },
     printerConfig: {

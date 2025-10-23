@@ -115,3 +115,42 @@ export interface Analytics {
   peakHours: { hour: number; orders: number }[];
   revenueByDay: { date: string; revenue: number }[];
 }
+
+export interface OrderFilters {
+  shopId?: string;
+  status?: OrderStatus;
+  date?: string;
+  search?: string;
+  limit?: number;
+  page?: number;
+  sortBy?: 'createdAt' | 'orderNumber' | 'total' | 'status';
+  sortOrder?: 'asc' | 'desc';
+}
+
+export interface PaginationMeta {
+  currentPage: number;
+  totalPages: number;
+  totalCount: number;
+  limit: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
+export interface PaginatedOrdersResponse {
+  success: boolean;
+  orders: Order[];
+  pagination: PaginationMeta;
+}
+
+export interface ShopWithMetrics extends Shop {
+  metrics: {
+    totalOrders: number;
+    recentOrders: number;
+    totalRevenue: number;
+    recentRevenue: number;
+    successRate: number;
+    activeOrders: number;
+    healthScore: number;
+    healthStatus: 'healthy' | 'warning' | 'critical';
+  };
+}

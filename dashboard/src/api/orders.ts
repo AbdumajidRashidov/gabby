@@ -1,13 +1,20 @@
 import apiClient from './client';
-import { Order } from '@/types';
+import { Order, OrderFilters, PaginatedOrdersResponse } from '@/types';
 
-export async function getOrders(filters?: {
-  shopId?: string;
-  status?: string;
-  date?: string;
-}): Promise<Order[]> {
+export async function getOrders(filters?: OrderFilters): Promise<PaginatedOrdersResponse> {
   const { data } = await apiClient.get('/api/orders', { params: filters });
-  return data.orders || [];
+  return {
+    success: data.success,
+    orders: data.orders || [],
+    pagination: data.pagination || {
+      currentPage: 1,
+      totalPages: 1,
+      totalCount: data.orders?.length || 0,
+      limit: filters?.limit || 50,
+      hasNextPage: false,
+      hasPrevPage: false,
+    },
+  };
 }
 
 export async function getOrder(id: string): Promise<Order> {

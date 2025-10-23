@@ -11,22 +11,28 @@ import {
   CheckCircle,
   Search,
 } from 'lucide-react';
-import { useShops, useCreateShop, useDeleteShop } from '../hooks/useShops';
+import { useShops, useCreateShop, useUpdateShop, useDeleteShop } from '../hooks/useShops';
 import { useOrders } from '../hooks/useOrders';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { formatPhone } from '../utils/formatters';
+import { Shop, Order, ShopWithMetrics } from '../types';
+import { createShopSchema, validateForm } from '../utils/validation';
 import toast from 'react-hot-toast';
 
 export function SuperAdminShops() {
   const { data: shops, isLoading: shopsLoading } = useShops();
-  const { data: orders, isLoading: ordersLoading } = useOrders();
+  const { data: ordersData, isLoading: ordersLoading } = useOrders({ limit: 1000 });
+  const orders = ordersData?.orders || [];
   const createShopMutation = useCreateShop();
+  const updateShopMutation = useUpdateShop();
   const deleteShopMutation = useDeleteShop();
 
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [editingShop, setEditingShop] = useState<Shop | null>(null);
   const [visibleApiKeys, setVisibleApiKeys] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState('');
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const [formData, setFormData] = useState({
     name: '',
@@ -47,29 +53,29 @@ export function SuperAdminShops() {
   } | null>(null);
 
   // Calculate shop health metrics
-  const shopsWithMetrics = useMemo(() => {
+  const shopsWithMetrics = useMemo<ShopWithMetrics[]>(() => {
     if (!shops || !orders) return [];
 
     const last7Days = new Date();
     last7Days.setDate(last7Days.getDate() - 7);
 
-    return shops.map((shop: any) => {
-      const shopOrders = orders.filter((order: any) => order.shopId === shop._id);
+    return shops.map((shop: Shop): ShopWithMetrics => {
+      const shopOrders = orders.filter((order: Order) => order.shopId === shop._id);
       const recentOrders = shopOrders.filter(
-        (order: any) => new Date(order.createdAt) >= last7Days
+        (order: Order) => new Date(order.createdAt) >= last7Days
       );
 
-      const totalRevenue = shopOrders.reduce((sum: number, order: any) => sum + (order.total || 0), 0);
+      const totalRevenue = shopOrders.reduce((sum: number, order: Order) => sum + (order.total || 0), 0);
       const recentRevenue = recentOrders.reduce(
-        (sum: number, order: any) => sum + (order.total || 0),
+        (sum: number, order: Order) => sum + (order.total || 0),
         0
       );
 
-      const completedOrders = shopOrders.filter((o: any) => o.status === 'delivered').length;
+      const completedOrders = shopOrders.filter((o: Order) => o.status === 'delivered').length;
       const successRate = shopOrders.length > 0 ? (completedOrders / shopOrders.length) * 100 : 0;
 
       const activeOrders = shopOrders.filter(
-        (o: any) => !['delivered', 'cancelled'].includes(o.status)
+        (o: Order) => !['delivered', 'cancelled'].includes(o.status)
       ).length;
 
       // Health score calculation
@@ -101,8 +107,8 @@ export function SuperAdminShops() {
   }, [shops, orders]);
 
   // Filter and search
-  const filteredShops = useMemo(() => {
-    return shopsWithMetrics.filter((shop: any) =>
+  const filteredShops = useMemo<ShopWithMetrics[]>(() => {
+    return shopsWithMetrics.filter((shop: ShopWithMetrics) =>
       shop.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       shop.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
       shop.phone.includes(searchQuery)
@@ -111,40 +117,137 @@ export function SuperAdminShops() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormErrors({});
 
-    const deliveryAreas = formData.deliveryAreas
-      .split(',')
-      .map((area) => area.trim())
-      .filter(Boolean);
+    // Validate form data
+    const validation = validateForm(createShopSchema, formData);
 
-    const result = await createShopMutation.mutateAsync({
-      name: formData.name,
-      phone: formData.phone,
-      email: formData.email,
-      ownerMobile: formData.ownerMobile,
-      deliveryAreas,
-      settings: {
-        minimumDeliveryOrder: parseFloat(formData.minimumDeliveryOrder),
-        deliveryFee: parseFloat(formData.deliveryFee),
-        estimatedDeliveryTime: parseInt(formData.estimatedDeliveryTime),
-        estimatedCollectionTime: parseInt(formData.estimatedCollectionTime),
-      },
-    });
+    if (!validation.success) {
+      setFormErrors(validation.errors);
+      toast.error('Please fix the validation errors');
+      return;
+    }
 
-    setCreatedShop(result.shop);
-    setShowCreateForm(false);
+    try {
+      const deliveryAreas = formData.deliveryAreas
+        .split(',')
+        .map((area) => area.trim())
+        .filter(Boolean);
 
+      const result = await createShopMutation.mutateAsync({
+        name: formData.name,
+        phone: formData.phone,
+        email: formData.email,
+        ownerMobile: formData.ownerMobile,
+        deliveryAreas,
+        settings: {
+          minimumDeliveryOrder: parseFloat(formData.minimumDeliveryOrder),
+          deliveryFee: parseFloat(formData.deliveryFee),
+          estimatedDeliveryTime: parseInt(formData.estimatedDeliveryTime),
+          estimatedCollectionTime: parseInt(formData.estimatedCollectionTime),
+        },
+      });
+
+      setCreatedShop(result.shop);
+      setShowCreateForm(false);
+      setFormErrors({});
+
+      setFormData({
+        name: '',
+        phone: '',
+        email: '',
+        ownerMobile: '',
+        deliveryAreas: '',
+        minimumDeliveryOrder: '10.00',
+        deliveryFee: '2.50',
+        estimatedDeliveryTime: '45',
+        estimatedCollectionTime: '20',
+      });
+    } catch (error: any) {
+      // Backend validation errors
+      if (error.response?.data?.message) {
+        toast.error(error.response.data.message);
+      }
+    }
+  };
+
+  const handleEdit = (shop: Shop) => {
+    setEditingShop(shop);
     setFormData({
-      name: '',
-      phone: '',
-      email: '',
-      ownerMobile: '',
-      deliveryAreas: '',
-      minimumDeliveryOrder: '10.00',
-      deliveryFee: '2.50',
-      estimatedDeliveryTime: '45',
-      estimatedCollectionTime: '20',
+      name: shop.name,
+      phone: shop.phone,
+      email: shop.email,
+      ownerMobile: shop.ownerMobile || '',
+      deliveryAreas: shop.deliveryAreas?.join(', ') || '',
+      minimumDeliveryOrder: shop.settings?.minimumDeliveryOrder?.toString() || '10.00',
+      deliveryFee: shop.settings?.deliveryFee?.toString() || '2.50',
+      estimatedDeliveryTime: shop.settings?.estimatedDeliveryTime?.toString() || '45',
+      estimatedCollectionTime: shop.settings?.estimatedCollectionTime?.toString() || '20',
     });
+    setFormErrors({});
+    setShowCreateForm(false);
+  };
+
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingShop) return;
+
+    setFormErrors({});
+
+    // Validate form data - use the same create schema for field validation
+    const validation = validateForm(createShopSchema, formData);
+
+    if (!validation.success) {
+      setFormErrors(validation.errors);
+      toast.error('Please fix the validation errors');
+      return;
+    }
+
+    try {
+      const deliveryAreas = formData.deliveryAreas
+        .split(',')
+        .map((area) => area.trim())
+        .filter(Boolean);
+
+      await updateShopMutation.mutateAsync({
+        id: editingShop._id,
+        updates: {
+          name: formData.name,
+          phone: formData.phone,
+          email: formData.email,
+          ownerMobile: formData.ownerMobile,
+          deliveryAreas,
+          settings: {
+            ...editingShop.settings,
+            minimumDeliveryOrder: parseFloat(formData.minimumDeliveryOrder),
+            deliveryFee: parseFloat(formData.deliveryFee),
+            estimatedDeliveryTime: parseInt(formData.estimatedDeliveryTime),
+            estimatedCollectionTime: parseInt(formData.estimatedCollectionTime),
+          },
+        },
+      });
+
+      setEditingShop(null);
+      setFormErrors({});
+
+      // Reset form
+      setFormData({
+        name: '',
+        phone: '',
+        email: '',
+        ownerMobile: '',
+        deliveryAreas: '',
+        minimumDeliveryOrder: '10.00',
+        deliveryFee: '2.50',
+        estimatedDeliveryTime: '45',
+        estimatedCollectionTime: '20',
+      });
+    } catch (error: any) {
+      // Backend validation errors
+      if (error.response?.data?.message) {
+        toast.error(error.response.data.message);
+      }
+    }
   };
 
   const handleDelete = async (id: string, name: string) => {
@@ -236,6 +339,167 @@ export function SuperAdminShops() {
         </Card>
       )}
 
+      {/* Edit Form */}
+      {editingShop && (
+        <Card>
+          <div className="p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-semibold">Edit Shop: {editingShop.name}</h2>
+              <Button variant="ghost" size="sm" onClick={() => setEditingShop(null)}>
+                Cancel
+              </Button>
+            </div>
+
+            <form onSubmit={handleUpdate} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Shop Name *</label>
+                  <input
+                    type="text"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${
+                      formErrors.name ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                    placeholder="Tony's Pizza"
+                  />
+                  {formErrors.name && (
+                    <p className="text-xs text-red-600 mt-1">{formErrors.name}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Phone Number *
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${
+                      formErrors.phone ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                    placeholder="+447700900123"
+                  />
+                  {formErrors.phone ? (
+                    <p className="text-xs text-red-600 mt-1">{formErrors.phone}</p>
+                  ) : (
+                    <p className="text-xs text-gray-500 mt-1">UK format: +44XXXXXXXXXX</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
+                  <input
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${
+                      formErrors.email ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                    placeholder="owner@pizza.co.uk"
+                  />
+                  {formErrors.email && (
+                    <p className="text-xs text-red-600 mt-1">{formErrors.email}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Owner Mobile *
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.ownerMobile}
+                    onChange={(e) => setFormData({ ...formData, ownerMobile: e.target.value })}
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${
+                      formErrors.ownerMobile ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                    placeholder="+447700900456"
+                  />
+                  {formErrors.ownerMobile && (
+                    <p className="text-xs text-red-600 mt-1">{formErrors.ownerMobile}</p>
+                  )}
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Delivery Areas (comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.deliveryAreas}
+                    onChange={(e) => setFormData({ ...formData, deliveryAreas: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                    placeholder="SW1, SW2, SW3, W1"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">UK postcodes areas (e.g., SW1, W2)</p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Minimum Delivery Order (£)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={formData.minimumDeliveryOrder}
+                    onChange={(e) => setFormData({ ...formData, minimumDeliveryOrder: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Delivery Fee (£)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={formData.deliveryFee}
+                    onChange={(e) => setFormData({ ...formData, deliveryFee: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Delivery Time (minutes)
+                  </label>
+                  <input
+                    type="number"
+                    value={formData.estimatedDeliveryTime}
+                    onChange={(e) => setFormData({ ...formData, estimatedDeliveryTime: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Collection Time (minutes)
+                  </label>
+                  <input
+                    type="number"
+                    value={formData.estimatedCollectionTime}
+                    onChange={(e) => setFormData({ ...formData, estimatedCollectionTime: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end space-x-3 pt-4">
+                <Button type="button" variant="secondary" onClick={() => setEditingShop(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" loading={updateShopMutation.isPending}>
+                  Update Shop
+                </Button>
+              </div>
+            </form>
+          </div>
+        </Card>
+      )}
+
       {/* Create Form */}
       {showCreateForm && (
         <Card>
@@ -255,10 +519,14 @@ export function SuperAdminShops() {
                     type="text"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${
+                      formErrors.name ? 'border-red-500' : 'border-gray-300'
+                    }`}
                     placeholder="Tony's Pizza"
-                    required
                   />
+                  {formErrors.name && (
+                    <p className="text-xs text-red-600 mt-1">{formErrors.name}</p>
+                  )}
                 </div>
 
                 <div>
@@ -269,12 +537,16 @@ export function SuperAdminShops() {
                     type="text"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${
+                      formErrors.phone ? 'border-red-500' : 'border-gray-300'
+                    }`}
                     placeholder="+447700900123"
-                    pattern="^\+44\d{10}$"
-                    required
                   />
-                  <p className="text-xs text-gray-500 mt-1">UK format: +44XXXXXXXXXX</p>
+                  {formErrors.phone ? (
+                    <p className="text-xs text-red-600 mt-1">{formErrors.phone}</p>
+                  ) : (
+                    <p className="text-xs text-gray-500 mt-1">UK format: +44XXXXXXXXXX</p>
+                  )}
                 </div>
 
                 <div>
@@ -283,10 +555,14 @@ export function SuperAdminShops() {
                     type="email"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${
+                      formErrors.email ? 'border-red-500' : 'border-gray-300'
+                    }`}
                     placeholder="owner@pizza.co.uk"
-                    required
                   />
+                  {formErrors.email && (
+                    <p className="text-xs text-red-600 mt-1">{formErrors.email}</p>
+                  )}
                 </div>
 
                 <div>
@@ -297,11 +573,14 @@ export function SuperAdminShops() {
                     type="text"
                     value={formData.ownerMobile}
                     onChange={(e) => setFormData({ ...formData, ownerMobile: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${
+                      formErrors.ownerMobile ? 'border-red-500' : 'border-gray-300'
+                    }`}
                     placeholder="+447700900456"
-                    pattern="^\+44\d{10}$"
-                    required
                   />
+                  {formErrors.ownerMobile && (
+                    <p className="text-xs text-red-600 mt-1">{formErrors.ownerMobile}</p>
+                  )}
                 </div>
 
                 <div className="md:col-span-2">
@@ -482,7 +761,12 @@ export function SuperAdminShops() {
 
                 {/* Actions */}
                 <div className="mt-4 flex justify-end space-x-2">
-                  <Button variant="secondary" className="flex items-center" size="sm">
+                  <Button
+                    variant="secondary"
+                    className="flex items-center"
+                    size="sm"
+                    onClick={() => handleEdit(shop)}
+                  >
                     <Edit2 className="w-4 h-4 mr-1" />
                     Edit
                   </Button>
