@@ -1,0 +1,160 @@
+name: Main CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  detect-changes:
+    name: Detect Changes
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      agent: ${{ steps.filter.outputs.agent }}
+      dashboard: ${{ steps.filter.outputs.dashboard }}
+      landing: ${{ steps.filter.outputs.landing }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+            agent:
+              - 'agent/**'
+            dashboard:
+              - 'dashboard/**'
+            landing:
+              - 'landing/**'
+
+  backend:
+    name: Backend Pipeline
+    needs: detect-changes
+    if: needs.detect-changes.outputs.backend == 'true'
+    uses: ./.github/workflows/backend-ci-cd.yml
+    secrets: inherit
+
+  agent:
+    name: Agent Pipeline
+    needs: detect-changes
+    if: needs.detect-changes.outputs.agent == 'true'
+    uses: ./.github/workflows/agent-ci-cd.yml
+    secrets: inherit
+
+  dashboard:
+    name: Dashboard Pipeline
+    needs: detect-changes
+    if: needs.detect-changes.outputs.dashboard == 'true'
+    uses: ./.github/workflows/dashboard-ci-cd.yml
+    secrets: inherit
+
+  landing:
+    name: Landing Pipeline
+    needs: detect-changes
+    if: needs.detect-changes.outputs.landing == 'true'
+    uses: ./.github/workflows/landing-ci-cd.yml
+    secrets: inherit
+
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    needs: [detect-changes]
+    if: |
+      needs.detect-changes.outputs.backend == 'true' ||
+      needs.detect-changes.outputs.agent == 'true'
+
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ping: 1})'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Compose
+        run: |
+          echo "Running integration tests with docker-compose"
+          echo "This is a placeholder for your integration tests"
+
+      - name: Run integration tests
+        run: |
+          echo "Add your integration tests here"
+          echo "Examples:"
+          echo "- Test API endpoints"
+          echo "- Test WebSocket connections"
+          echo "- Test database operations"
+          echo "- Test Redis queue operations"
+
+  security-scan:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+
+      - name: Upload Trivy results to GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: 'trivy-results.sarif'
+
+  notify:
+    name: Notify Status
+    runs-on: ubuntu-latest
+    needs: [backend, agent, dashboard, landing]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Check workflow status
+        run: |
+          echo "Pipeline Status Summary"
+          echo "Backend: ${{ needs.backend.result }}"
+          echo "Agent: ${{ needs.agent.result }}"
+          echo "Dashboard: ${{ needs.dashboard.result }}"
+          echo "Landing: ${{ needs.landing.result }}"
+
+      - name: Send notification
+        run: |
+          echo "Add your notification logic here"
+          echo "Examples:"
+          echo "- Send Slack notification"
+          echo "- Send Discord webhook"
+          echo "- Send email notification"
+          echo "- Update status page"

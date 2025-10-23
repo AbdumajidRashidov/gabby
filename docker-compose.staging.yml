@@ -1,0 +1,150 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: pizza-mongodb-staging
+    restart: always
+    ports:
+      - "27018:27017"  # Different port for staging
+    volumes:
+      - mongodb_staging_data:/data/db
+      - mongodb_staging_config:/data/configdb
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_ROOT_USERNAME}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD}
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pizza-network-staging
+
+  redis:
+    image: redis:7-alpine
+    container_name: pizza-redis-staging
+    restart: always
+    ports:
+      - "6380:6379"  # Different port for staging
+    volumes:
+      - redis_staging_data:/data
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD", "redis-cli", "--no-auth-warning", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - pizza-network-staging
+
+  backend:
+    image: ghcr.io/${GITHUB_REPOSITORY}/backend:develop
+    container_name: pizza-backend-staging
+    restart: always
+    ports:
+      - "3002:3000"  # Different port for staging
+    environment:
+      - NODE_ENV=staging
+      - PORT=3000
+      - MONGODB_URI=mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongodb:27017/pizza_orders_staging?authSource=admin
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
+      - LIVEKIT_URL=${LIVEKIT_URL}
+      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY}
+      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}
+      - LIVEKIT_SIP_TRUNK=${LIVEKIT_SIP_TRUNK}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+      - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
+      - LOG_LEVEL=debug
+      - JWT_SECRET=${JWT_SECRET}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - pizza-network-staging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  agent:
+    image: ghcr.io/${GITHUB_REPOSITORY}/agent:develop
+    container_name: pizza-agent-staging
+    restart: always
+    environment:
+      - LIVEKIT_URL=${LIVEKIT_URL}
+      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY}
+      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - DEEPGRAM_API_KEY=${DEEPGRAM_API_KEY}
+      - CARTESIA_API_KEY=${CARTESIA_API_KEY}
+      - BACKEND_URL=http://backend:3000
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
+      - LOG_LEVEL=DEBUG
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - pizza-network-staging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  dashboard:
+    image: ghcr.io/${GITHUB_REPOSITORY}/dashboard:develop
+    container_name: pizza-dashboard-staging
+    restart: always
+    ports:
+      - "8082:80"  # Different port for staging
+    depends_on:
+      - backend
+    networks:
+      - pizza-network-staging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  landing:
+    image: ghcr.io/${GITHUB_REPOSITORY}/landing:develop
+    container_name: pizza-landing-staging
+    restart: always
+    ports:
+      - "3003:3000"  # Different port for staging
+    environment:
+      - NODE_ENV=staging
+      - NEXT_PUBLIC_API_URL=${BACKEND_URL}
+    networks:
+      - pizza-network-staging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  mongodb_staging_data:
+    driver: local
+  mongodb_staging_config:
+    driver: local
+  redis_staging_data:
+    driver: local
+
+networks:
+  pizza-network-staging:
+    driver: bridge

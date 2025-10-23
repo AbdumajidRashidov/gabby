@@ -1,0 +1,113 @@
+name: Manual Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Deployment environment'
+        required: true
+        type: choice
+        options:
+          - production
+          - staging
+          - development
+        default: 'staging'
+
+      service:
+        description: 'Service to deploy (or "all" for all services)'
+        required: true
+        type: choice
+        options:
+          - all
+          - backend
+          - agent
+          - dashboard
+          - landing
+        default: 'all'
+
+      skip_tests:
+        description: 'Skip tests'
+        required: false
+        type: boolean
+        default: false
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.service }} to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Log deployment info
+        run: |
+          echo "Deploying ${{ inputs.service }} to ${{ inputs.environment }}"
+          echo "Skip tests: ${{ inputs.skip_tests }}"
+
+      - name: Setup SSH
+        if: vars.SSH_ENABLED == 'true'
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H ${{ secrets.SERVER_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Deploy via SSH
+        if: vars.SSH_ENABLED == 'true'
+        run: |
+          ssh -i ~/.ssh/deploy_key ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} << 'EOF'
+            cd ${{ vars.DEPLOY_PATH }}
+
+            # Set environment variables
+            export GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }}
+            export GITHUB_USERNAME=${{ github.actor }}
+
+            # Pull latest code
+            git pull origin main
+
+            # Run deployment script
+            ./scripts/deploy.sh deploy
+          EOF
+
+      - name: Deploy to Kubernetes
+        if: vars.K8S_ENABLED == 'true'
+        run: |
+          echo "Kubernetes deployment configuration here"
+          # kubectl set image deployment/${{ inputs.service }} ${{ inputs.service }}=${{ env.REGISTRY }}/${{ github.repository }}/${{ inputs.service }}:latest
+          # kubectl rollout status deployment/${{ inputs.service }}
+
+      - name: Deploy to AWS ECS
+        if: vars.AWS_ECS_ENABLED == 'true'
+        run: |
+          echo "AWS ECS deployment configuration here"
+          # aws ecs update-service --cluster ${{ vars.ECS_CLUSTER }} --service ${{ inputs.service }} --force-new-deployment
+
+      - name: Verify deployment
+        run: |
+          echo "Running post-deployment verification..."
+          # Add health checks here
+
+      - name: Notify success
+        if: success()
+        run: |
+          echo "✓ Deployment successful!"
+          echo "Service: ${{ inputs.service }}"
+          echo "Environment: ${{ inputs.environment }}"
+          echo "Deployed by: ${{ github.actor }}"
+
+      - name: Notify failure
+        if: failure()
+        run: |
+          echo "✗ Deployment failed!"
+          echo "Check logs above for details"
+
+      - name: Cleanup
+        if: always()
+        run: |
+          rm -f ~/.ssh/deploy_key

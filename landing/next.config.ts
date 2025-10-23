@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   // Additional Next.js specific configurations
   poweredByHeader: false, // Remove X-Powered-By header for security
 
+  // Enable standalone output for Docker optimization
+  output: 'standalone',
+
   // Image optimization configuration
   images: {
     remotePatterns: [
