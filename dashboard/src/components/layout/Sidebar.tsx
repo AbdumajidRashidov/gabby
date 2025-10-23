@@ -1,6 +1,8 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Home, ShoppingBag, Store, UtensilsCrossed, BarChart3, Phone, Settings as SettingsIcon, LogOut } from 'lucide-react';
+import { Home, ShoppingBag, Store, UtensilsCrossed, BarChart3, Phone, Settings as SettingsIcon, LogOut, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSidebar } from '@/contexts/SidebarContext';
+import { useShop } from '@/hooks/useShops';
 
 const navItems = [
   { path: '/', label: 'Dashboard', icon: Home },
@@ -14,7 +16,32 @@ const navItems = [
 
 export function Sidebar() {
   const location = useLocation();
-  const { isSuperAdmin, logout } = useAuth();
+  const { isSuperAdmin, isShopOwner, user, logout } = useAuth();
+  const { isCollapsed, toggleSidebar } = useSidebar();
+
+  // Fetch shop data if user is a shop owner
+  const { data: shop } = useShop(user?.shopId || '');
+
+  // Determine the title to display
+  const getTitle = () => {
+    if (isSuperAdmin) {
+      return 'Pizza Dashboard';
+    }
+    if (isShopOwner && shop?.name) {
+      return shop.name;
+    }
+    return 'Pizza Dashboard';
+  };
+
+  // Get initials for collapsed state
+  const getInitials = () => {
+    const title = getTitle();
+    const words = title.split(' ');
+    if (words.length >= 2) {
+      return words[0][0] + words[1][0];
+    }
+    return title.substring(0, 2);
+  };
 
   const handleLogout = () => {
     logout();
@@ -22,12 +49,40 @@ export function Sidebar() {
   };
 
   return (
-    <div className="w-64 bg-white border-r border-gray-200 flex flex-col">
-      <div className="p-6">
-        <h2 className="text-2xl font-bold text-primary-600">Pizza Dashboard</h2>
+    <div
+      className={`bg-white border-r border-gray-200 flex flex-col transition-all duration-300 ease-in-out z-50 ${
+        isCollapsed ? 'w-20' : 'w-64'
+      } ${!isCollapsed ? 'md:relative fixed inset-y-0 left-0' : ''}`}
+    >
+      {/* Header with toggle button */}
+      <div className="p-6 relative">
+        {!isCollapsed && (
+          <h2 className="text-2xl font-bold text-primary-600 transition-opacity duration-300">
+            {getTitle()}
+          </h2>
+        )}
+        {isCollapsed && (
+          <h2 className="text-2xl font-bold text-primary-600 text-center uppercase">
+            {getInitials()}
+          </h2>
+        )}
+
+        {/* Toggle button */}
+        <button
+          onClick={toggleSidebar}
+          className="absolute -right-3 top-8 bg-white border border-gray-200 rounded-full p-1 shadow-md hover:shadow-lg transition-all duration-200 hover:bg-gray-50 z-10"
+          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {isCollapsed ? (
+            <ChevronRight className="w-4 h-4 text-gray-600" />
+          ) : (
+            <ChevronLeft className="w-4 h-4 text-gray-600" />
+          )}
+        </button>
       </div>
 
-      <nav className="flex-1 px-4 space-y-1">
+      {/* Navigation */}
+      <nav className="flex-1 px-4 space-y-1 overflow-y-auto">
         {navItems
           .filter((item) => !item.adminOnly || isSuperAdmin)
           .map((item) => {
@@ -38,26 +93,33 @@ export function Sidebar() {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
+                className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${
                   isActive
                     ? 'bg-primary-50 text-primary-700'
                     : 'text-gray-700 hover:bg-gray-100'
-                }`}
+                } ${isCollapsed ? 'justify-center' : ''}`}
+                title={isCollapsed ? item.label : undefined}
               >
-                <Icon className="w-5 h-5" />
-                <span className="font-medium">{item.label}</span>
+                <Icon className="w-5 h-5 flex-shrink-0" />
+                {!isCollapsed && (
+                  <span className="font-medium whitespace-nowrap">{item.label}</span>
+                )}
               </Link>
             );
           })}
       </nav>
 
+      {/* Logout button */}
       <div className="p-4 border-t">
         <button
           onClick={handleLogout}
-          className="flex items-center gap-3 px-4 py-3 w-full rounded-lg text-gray-700 hover:bg-gray-100 transition-colors"
+          className={`flex items-center gap-3 px-4 py-3 w-full rounded-lg text-gray-700 hover:bg-gray-100 transition-all duration-200 ${
+            isCollapsed ? 'justify-center' : ''
+          }`}
+          title={isCollapsed ? 'Logout' : undefined}
         >
-          <LogOut className="w-5 h-5" />
-          <span className="font-medium">Logout</span>
+          <LogOut className="w-5 h-5 flex-shrink-0" />
+          {!isCollapsed && <span className="font-medium whitespace-nowrap">Logout</span>}
         </button>
       </div>
     </div>

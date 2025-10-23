@@ -7,18 +7,15 @@ import {
   Copy,
   Eye,
   EyeOff,
-  Activity,
   AlertCircle,
   CheckCircle,
   Search,
-  TrendingUp,
-  ShoppingBag,
 } from 'lucide-react';
 import { useShops, useCreateShop, useDeleteShop } from '../hooks/useShops';
 import { useOrders } from '../hooks/useOrders';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
-import { formatPhone, formatCurrency } from '../utils/formatters';
+import { formatPhone } from '../utils/formatters';
 import toast from 'react-hot-toast';
 
 export function SuperAdminShops() {
@@ -422,36 +419,6 @@ export function SuperAdminShops() {
                       <AlertCircle className="w-4 h-4" />
                     )}
                     {metrics.healthScore}%
-                  </div>
-                </div>
-
-                {/* Quick Stats */}
-                <div className="grid grid-cols-3 gap-4 mb-4 p-3 bg-gray-50 rounded-lg">
-                  <div className="text-center">
-                    <div className="flex items-center justify-center mb-1">
-                      <ShoppingBag className="w-4 h-4 text-purple-600" />
-                    </div>
-                    <p className="text-xs text-gray-600">Orders</p>
-                    <p className="text-lg font-bold text-gray-900">{metrics.totalOrders}</p>
-                    <p className="text-xs text-gray-500">{metrics.recentOrders} this week</p>
-                  </div>
-                  <div className="text-center">
-                    <div className="flex items-center justify-center mb-1">
-                      <TrendingUp className="w-4 h-4 text-green-600" />
-                    </div>
-                    <p className="text-xs text-gray-600">Revenue</p>
-                    <p className="text-lg font-bold text-gray-900">
-                      {formatCurrency(metrics.totalRevenue)}
-                    </p>
-                    <p className="text-xs text-gray-500">{formatCurrency(metrics.recentRevenue)} weekly</p>
-                  </div>
-                  <div className="text-center">
-                    <div className="flex items-center justify-center mb-1">
-                      <Activity className="w-4 h-4 text-blue-600" />
-                    </div>
-                    <p className="text-xs text-gray-600">Active</p>
-                    <p className="text-lg font-bold text-gray-900">{metrics.activeOrders}</p>
-                    <p className="text-xs text-gray-500">{metrics.successRate.toFixed(0)}% success</p>
                   </div>
                 </div>
 
