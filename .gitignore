@@ -47,3 +47,10 @@ redis_data/
 *.temp
 
 .venv
+/agent/.venv
+/backend/.venv
+venv
+agent/venv
+backend/venv
+agent/.venv
+backend/.venv
