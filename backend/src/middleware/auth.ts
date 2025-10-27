@@ -22,7 +22,16 @@ export async function authMiddleware(
     const apiKey = authHeader.substring(7);
 
     // Check if it's super admin
-    const superAdminKey = process.env.SUPER_ADMIN_API_KEY || 'SUPER_ADMIN_SECRET_KEY_2024';
+    const superAdminKey = process.env.SUPER_ADMIN_API_KEY;
+    if (!superAdminKey) {
+      logger.error('SUPER_ADMIN_API_KEY environment variable is not set');
+      res.status(500).json({
+        success: false,
+        message: 'Server configuration error',
+      });
+      return;
+    }
+
     if (apiKey === superAdminKey) {
       req.isSuperAdmin = true;
       req.shop = null; // Super admin doesn't belong to a specific shop

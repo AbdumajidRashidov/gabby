@@ -36,11 +36,12 @@ export function Login() {
         localStorage.removeItem('apiKey');
         toast.error('Invalid API key');
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Remove the temporary API key on error
       localStorage.removeItem('apiKey');
 
-      if (error?.response?.status === 401) {
+      const err = error as { response?: { status?: number } };
+      if (err?.response?.status === 401) {
         toast.error('Invalid API key');
       } else {
         toast.error('Login failed. Please check your API key.');

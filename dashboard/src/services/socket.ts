@@ -3,9 +3,11 @@ import { Order } from '../types';
 
 const SOCKET_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
+type SocketCallback = (data: unknown) => void;
+
 class SocketService {
   private socket: Socket | null = null;
-  private listeners: Map<string, Set<(data: any) => void>> = new Map();
+  private listeners: Map<string, Set<SocketCallback>> = new Map();
 
   connect(): void {
     if (this.socket?.connected) return;
@@ -19,15 +21,15 @@ class SocketService {
     });
 
     this.socket.on('connect', () => {
-      console.log('[Socket] Connected to server', this.socket?.id);
+      // Socket connected successfully
     });
 
-    this.socket.on('disconnect', (reason) => {
-      console.log('[Socket] Disconnected:', reason);
+    this.socket.on('disconnect', (_reason) => {
+      // Socket disconnected
     });
 
-    this.socket.on('connect_error', (error) => {
-      console.error('[Socket] Connection error:', error);
+    this.socket.on('connect_error', (_error) => {
+      // Socket connection error - reconnection will be attempted automatically
     });
 
     // Set up event listeners
@@ -59,29 +61,27 @@ class SocketService {
   joinShop(shopId: string): void {
     if (this.socket?.connected) {
       this.socket.emit('join-shop', shopId);
-      console.log('[Socket] Joined shop room:', shopId);
     }
   }
 
   leaveShop(shopId: string): void {
     if (this.socket?.connected) {
       this.socket.emit('leave-shop', shopId);
-      console.log('[Socket] Left shop room:', shopId);
     }
   }
 
-  on(event: string, callback: (data: any) => void): void {
+  on(event: string, callback: SocketCallback): void {
     if (!this.listeners.has(event)) {
       this.listeners.set(event, new Set());
     }
     this.listeners.get(event)?.add(callback);
   }
 
-  off(event: string, callback: (data: any) => void): void {
+  off(event: string, callback: SocketCallback): void {
     this.listeners.get(event)?.delete(callback);
   }
 
-  private emit(event: string, data: any): void {
+  private emit(event: string, data: unknown): void {
     const callbacks = this.listeners.get(event);
     if (callbacks) {
       callbacks.forEach((callback) => callback(data));

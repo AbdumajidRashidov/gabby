@@ -1,14 +1,14 @@
 import { useOrders, useUpdateOrderStatus } from '@/hooks/useOrders';
 import { useRealtimeOrders } from '@/hooks/useRealtimeOrders';
 import { useAuth } from '@/contexts/AuthContext';
-import { Card } from '@/components/ui/Card';
 import { ShoppingBag, Wifi, WifiOff } from 'lucide-react';
 import KanbanBoard from '@/components/KanbanBoard';
 import { OrderStatus } from '@/types';
+import { PageError, EmptyState } from '@/components/ui/ErrorState';
 
 export function Orders() {
   const { user } = useAuth();
-  const { data: ordersData, isLoading } = useOrders();
+  const { data: ordersData, isLoading, error, refetch } = useOrders();
   const updateStatus = useUpdateOrderStatus();
   const { isConnected } = useRealtimeOrders(user?.shopId);
 
@@ -27,12 +27,22 @@ export function Orders() {
   if (isLoading) {
     return (
       <div className="p-8">
-        <div className="animate-pulse space-y-4">
+        <div className="animate-pulse space-y-6">
           <div className="h-8 bg-gray-200 rounded w-1/4"></div>
-          <div className="h-32 bg-gray-200 rounded"></div>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div className="h-32 bg-gray-200 rounded"></div>
+            <div className="h-32 bg-gray-200 rounded"></div>
+            <div className="h-32 bg-gray-200 rounded"></div>
+            <div className="h-32 bg-gray-200 rounded"></div>
+          </div>
+          <div className="h-96 bg-gray-200 rounded"></div>
         </div>
       </div>
     );
+  }
+
+  if (error) {
+    return <PageError error={error as Error} onRetry={() => refetch()} />;
   }
 
   const orders = ordersData?.orders || [];
@@ -60,13 +70,11 @@ export function Orders() {
       </div>
 
       {orders.length === 0 ? (
-        <Card>
-          <div className="text-center py-12 text-gray-500">
-            <ShoppingBag className="w-16 h-16 mx-auto mb-4 opacity-50" />
-            <p className="text-lg">No orders yet</p>
-            <p className="text-sm mt-2">Orders will appear here when customers place them</p>
-          </div>
-        </Card>
+        <EmptyState
+          icon={<ShoppingBag className="w-16 h-16 text-gray-400" />}
+          title="No Orders Yet"
+          message="Orders will appear here when customers place them. You'll receive real-time notifications for new orders."
+        />
       ) : (
         <KanbanBoard
           orders={orders}

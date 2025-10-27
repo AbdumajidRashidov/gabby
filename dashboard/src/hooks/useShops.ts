@@ -43,8 +43,9 @@ export function useCreateShop() {
       queryClient.invalidateQueries({ queryKey: ['shops'] });
       toast.success(`Shop created! API Key: ${response.shop.apiKey.substring(0, 16)}...`);
     },
-    onError: (error: any) => {
-      toast.error(error?.response?.data?.message || 'Failed to create shop');
+    onError: (error: unknown) => {
+      const err = error as { response?: { data?: { message?: string } } };
+      toast.error(err?.response?.data?.message || 'Failed to create shop');
     },
   });
 }
@@ -61,8 +62,9 @@ export function useUpdateShop() {
       queryClient.invalidateQueries({ queryKey: ['shop', variables.id] });
       toast.success('Shop updated successfully');
     },
-    onError: (error: any) => {
-      toast.error(error?.response?.data?.message || 'Failed to update shop');
+    onError: (error: unknown) => {
+      const err = error as { response?: { data?: { message?: string } } };
+      toast.error(err?.response?.data?.message || 'Failed to update shop');
     },
   });
 }
@@ -77,8 +79,9 @@ export function useDeleteShop() {
       queryClient.invalidateQueries({ queryKey: ['shops'] });
       toast.success('Shop deleted successfully');
     },
-    onError: (error: any) => {
-      toast.error(error?.response?.data?.message || 'Failed to delete shop');
+    onError: (error: unknown) => {
+      const err = error as { response?: { data?: { message?: string } } };
+      toast.error(err?.response?.data?.message || 'Failed to delete shop');
     },
   });
 }

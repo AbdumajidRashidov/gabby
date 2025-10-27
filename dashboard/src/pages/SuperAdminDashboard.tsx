@@ -4,6 +4,7 @@ import { Card } from '@/components/ui/Card';
 import { Store, ShoppingBag, TrendingUp, Phone, DollarSign, Users, Activity } from 'lucide-react';
 import { formatCurrency } from '@/utils/formatters';
 import { useMemo } from 'react';
+import { Order, Shop } from '@/types';
 
 export function SuperAdminDashboard() {
   const { data: ordersData, isLoading: ordersLoading } = useOrders({ limit: 1000 });
@@ -16,28 +17,28 @@ export function SuperAdminDashboard() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const todayOrders = orders.filter((order: any) => {
+    const todayOrders = orders.filter((order: Order) => {
       const orderDate = new Date(order.createdAt);
       return orderDate >= today;
     });
 
-    const totalRevenue = orders.reduce((sum: number, order: any) => sum + (order.total || 0), 0);
-    const todayRevenue = todayOrders.reduce((sum: number, order: any) => sum + (order.total || 0), 0);
+    const totalRevenue = orders.reduce((sum: number, order: Order) => sum + (order.total || 0), 0);
+    const todayRevenue = todayOrders.reduce((sum: number, order: Order) => sum + (order.total || 0), 0);
 
     const activeOrders = orders.filter(
-      (order: any) => !['delivered', 'cancelled'].includes(order.status)
+      (order: Order) => !['delivered', 'cancelled'].includes(order.status)
     ).length;
 
-    const completedOrders = orders.filter((order: any) => order.status === 'delivered').length;
+    const completedOrders = orders.filter((order: Order) => order.status === 'delivered').length;
 
     const avgOrderValue = orders.length > 0 ? totalRevenue / orders.length : 0;
 
-    const activeShops = shops.filter((shop: any) => shop.settings?.acceptingOrders).length;
+    const activeShops = shops.filter((shop: Shop) => shop.settings?.acceptingOrders).length;
 
     // Calculate revenue per shop
-    const revenueByShop = shops.map((shop: any) => {
-      const shopOrders = orders.filter((order: any) => order.shopId === shop._id);
-      const revenue = shopOrders.reduce((sum: number, order: any) => sum + (order.total || 0), 0);
+    const revenueByShop = shops.map((shop: Shop) => {
+      const shopOrders = orders.filter((order: Order) => order.shopId === shop._id);
+      const revenue = shopOrders.reduce((sum: number, order: Order) => sum + (order.total || 0), 0);
       return {
         shopId: shop._id,
         shopName: shop.name,
@@ -198,7 +199,7 @@ export function SuperAdminDashboard() {
       {/* Top Shops Leaderboard */}
       <Card title="Top Performing Shops" subtitle="By total revenue">
         <div className="space-y-4">
-          {metrics.revenueByShop.map((shop: any, index: number) => (
+          {metrics.revenueByShop.map((shop: { shopId: string; shopName: string; revenue: number; orderCount: number }, index: number) => (
             <div
               key={shop.shopId}
               className="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
@@ -236,7 +237,7 @@ export function SuperAdminDashboard() {
             </div>
             <p className="text-sm font-medium text-gray-500">Total Customers</p>
             <p className="text-2xl font-bold text-gray-900 mt-1">
-              {new Set(orders?.map((o: any) => o.customerPhone)).size}
+              {new Set(orders?.map((o: Order) => o.customerPhone)).size}
             </p>
           </div>
         </Card>

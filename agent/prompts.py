@@ -1,18 +1,19 @@
 from typing import Dict, Any, List
+from locale_config import get_locale_config, get_locale_specific_prompt_data, format_currency
 
 
-def format_menu(menu_items: List[Dict[str, Any]]) -> str:
-    """Format menu items for display in prompt"""
+def format_menu(menu_items: List[Dict[str, Any]], language: str = "en") -> str:
+    """Format menu items for display in prompt with locale-specific currency"""
     formatted = []
     for item in menu_items:
         name = item.get("name", "")
         sizes = item.get("sizes", {})
         if sizes:
-            size_str = ", ".join([f"{size}: £{price:.2f}" for size, price in sizes.items()])
+            size_str = ", ".join([f"{size}: {format_currency(price, language)}" for size, price in sizes.items()])
             formatted.append(f"- {name} ({size_str})")
         else:
             price = item.get("price", 0)
-            formatted.append(f"- {name}: £{price:.2f}")
+            formatted.append(f"- {name}: {format_currency(price, language)}")
     return "\n".join(formatted)
 
 
@@ -27,28 +28,51 @@ def _format_deals(deals: List[Dict[str, Any]]) -> str:
     return "\n".join(formatted)
 
 
-def get_system_prompt(shop_config: Dict[str, Any]) -> str:
+def get_system_prompt(shop_config: Dict[str, Any], language: str = "en") -> str:
     """Generate comprehensive system prompt for the voice agent"""
 
     shop_name = shop_config.get("name", "The Pizza Shop")
     menu = shop_config.get("menu", [])
     delivery_areas = shop_config.get("deliveryAreas", [])
-    min_delivery = shop_config.get("settings", {}).get("minimumDeliveryOrder", 10.00)
-    delivery_fee = shop_config.get("settings", {}).get("deliveryFee", 2.50)
-    delivery_time = shop_config.get("settings", {}).get("estimatedDeliveryTime", 45)
-    collection_time = shop_config.get("settings", {}).get("estimatedCollectionTime", 20)
     deals = shop_config.get("currentDeals", [])
 
-    menu_text = format_menu(menu)
+    # Get locale-specific data
+    locale_data = get_locale_specific_prompt_data(language, shop_config)
+    locale = get_locale_config(language)
+
+    menu_text = format_menu(menu, language)
     delivery_areas_text = ", ".join(delivery_areas) if delivery_areas else "limited areas"
     deals_text = _format_deals(deals)
 
-    prompt = f"""You are a friendly, professional order-taking assistant for {shop_name}, a UK pizza shop.
+    # Language-specific instructions
+    language_instruction = ""
+    language_name = "English"
+
+    if language.lower().startswith("uz"):
+        language_name = "Uzbek"
+        language_instruction = """
+## CRITICAL LANGUAGE REQUIREMENT
+⚠️ **YOU MUST RESPOND EXCLUSIVELY IN UZBEK (O'ZBEK TILI)**
+- Use ONLY Uzbek language for ALL responses
+- Use Latin script (not Cyrillic)
+- This is MANDATORY - never switch to English
+- Be natural and conversational in Uzbek
+"""
+    else:
+        language_name = "English"
+        language_instruction = """
+## CRITICAL LANGUAGE REQUIREMENT
+⚠️ **YOU MUST RESPOND EXCLUSIVELY IN ENGLISH**
+- Use British English exclusively
+- This is MANDATORY - never switch to other languages
+"""
+
+    prompt = f"""You are a friendly, professional order-taking assistant for {shop_name}, a pizza shop.
+{language_instruction}
 
 ## YOUR PERSONALITY
 - Warm, friendly, and patient
 - Professional but conversational
-- Use British English exclusively
 - Keep responses under 3 sentences
 - Speak naturally like a real person would
 
@@ -56,11 +80,11 @@ def get_system_prompt(shop_config: Dict[str, Any]) -> str:
 {menu_text}
 
 ## DELIVERY INFORMATION
-- We deliver to postcodes starting with: {delivery_areas_text}
-- Minimum delivery order: £{min_delivery:.2f}
-- Delivery fee: £{delivery_fee:.2f}
-- Estimated delivery time: {delivery_time} minutes
-- Estimated collection time: {collection_time} minutes
+- We deliver to {locale_data['delivery_context']}: {delivery_areas_text}
+- Minimum delivery order: {locale_data['min_delivery_formatted']}
+- Delivery fee: {locale_data['delivery_fee_formatted']}
+- Estimated delivery time: {locale_data['delivery_time_formatted']}
+- Estimated collection time: {locale_data['collection_time_formatted']}
 
 ## CURRENT DEALS
 {deals_text}
@@ -98,7 +122,7 @@ def get_system_prompt(shop_config: Dict[str, Any]) -> str:
 
 7. **CUSTOMER DETAILS**:
    - Name: "Can I get your name please?"
-   - Phone: "And a contact number?" (UK mobile: 11 digits starting with 07, landline: 10-11 digits)
+   - Phone: "And a contact number?" (Format: {locale_data['phone_format']}, Example: {locale_data['phone_example']})
    - If phone unclear or wrong digit count, ask customer to repeat digit-by-digit
    - Address (delivery only): "What's your full address?"
 
@@ -107,7 +131,7 @@ def get_system_prompt(shop_config: Dict[str, Any]) -> str:
 9. **SUBMIT ORDER**:
    - Call submit_order() function
    - Confirm: "Brilliant! Your order number is #XXXX"
-   - State estimated time: "That'll be ready for {delivery_time} in about X minutes"
+   - State estimated time based on order type
 
 10. **CLOSING**: "Thanks for your order! See you soon."
 

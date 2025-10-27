@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/Card';
 import { formatCurrency, formatOrderNumber, getRelativeTime } from '@/utils/formatters';
 import { Truck, Store, ShoppingBag, Search, Filter } from 'lucide-react';
 import { useMemo, useState, useEffect } from 'react';
+import { Order, Shop } from '@/types';
 
 export function SuperAdminOrders() {
   const [page, setPage] = useState(1);
@@ -35,7 +36,7 @@ export function SuperAdminOrders() {
   // Create a map of shop IDs to shop names
   const shopMap = useMemo(() => {
     if (!shops) return new Map();
-    return new Map(shops.map((shop: any) => [shop._id, shop.name]));
+    return new Map(shops.map((shop: Shop) => [shop._id, shop.name]));
   }, [shops]);
 
   // No client-side filtering needed anymore - all done server-side
@@ -112,7 +113,7 @@ export function SuperAdminOrders() {
               className="pl-9 pr-8 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent appearance-none bg-white"
             >
               <option value="all">All Shops</option>
-              {shops?.map((shop: any) => (
+              {shops?.map((shop: Shop) => (
                 <option key={shop._id} value={shop._id}>
                   {shop.name}
                 </option>
@@ -141,7 +142,7 @@ export function SuperAdminOrders() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredOrders?.map((order: any) => (
+          {filteredOrders?.map((order: Order) => (
             <Card key={order._id} className="hover:shadow-lg transition-shadow">
               <div className="space-y-4">
                 {/* Header */}
@@ -192,7 +193,7 @@ export function SuperAdminOrders() {
 
                 {/* Items */}
                 <div className="border-t pt-3 space-y-1">
-                  {order.items.map((item: any, idx: number) => (
+                  {order.items.map((item, idx: number) => (
                     <div key={idx} className="text-sm text-gray-700 flex justify-between">
                       <span>
                         {item.quantity}x {item.name} {item.size && `(${item.size})`}

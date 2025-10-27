@@ -3,8 +3,10 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useShops, useUpdateShop } from '@/hooks/useShops';
-import { Store, Clock, Printer, DollarSign, MapPin, Phone, Mail, User, Shield } from 'lucide-react';
+import { Store, Clock, Printer, DollarSign, MapPin, Phone, Mail, User, Shield, Globe } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { getCurrencySymbol, getPhoneExample, formatCurrency } from '@/utils/locale';
+import { PageError, EmptyState } from '@/components/ui/ErrorState';
 
 interface SettingsForm {
   name: string;
@@ -17,6 +19,7 @@ interface SettingsForm {
   estimatedDeliveryTime: string;
   estimatedCollectionTime: string;
   acceptingOrders: boolean;
+  language: 'en' | 'uz';
   printerType: 'network' | 'none' | 'usb';
   printerHost: string;
   printerPort: string;
@@ -24,7 +27,7 @@ interface SettingsForm {
 
 export function Settings() {
   const { user, isSuperAdmin } = useAuth();
-  const { data: shops, isLoading } = useShops();
+  const { data: shops, isLoading, error, refetch } = useShops();
   const updateShopMutation = useUpdateShop();
 
   const [formData, setFormData] = useState<SettingsForm>({
@@ -38,6 +41,7 @@ export function Settings() {
     estimatedDeliveryTime: '45',
     estimatedCollectionTime: '20',
     acceptingOrders: true,
+    language: 'en',
     printerType: 'none',
     printerHost: '',
     printerPort: '9100',
@@ -60,6 +64,7 @@ export function Settings() {
         estimatedDeliveryTime: currentShop.settings.estimatedDeliveryTime.toString(),
         estimatedCollectionTime: currentShop.settings.estimatedCollectionTime.toString(),
         acceptingOrders: currentShop.settings.acceptingOrders,
+        language: currentShop.settings.language || 'en',
         printerType: currentShop.printerConfig?.type || 'none',
         printerHost: currentShop.printerConfig?.host || '',
         printerPort: currentShop.printerConfig?.port?.toString() || '9100',
@@ -70,25 +75,33 @@ export function Settings() {
   if (isLoading) {
     return (
       <div className="p-8">
-        <div className="animate-pulse space-y-4">
+        <div className="animate-pulse space-y-6">
           <div className="h-8 bg-gray-200 rounded w-1/4"></div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="h-64 bg-gray-200 rounded"></div>
+            <div className="h-64 bg-gray-200 rounded"></div>
+          </div>
           <div className="h-64 bg-gray-200 rounded"></div>
         </div>
       </div>
     );
   }
 
+  if (error) {
+    return <PageError error={error as Error} onRetry={() => refetch()} />;
+  }
+
   if (!currentShop) {
     return (
-      <div className="p-8">
-        <Card>
-          <div className="text-center py-12 text-gray-500">
-            <Store className="w-16 h-16 mx-auto mb-4 opacity-50" />
-            <p className="text-lg">No shop found</p>
-            <p className="text-sm mt-2">Please contact support</p>
-          </div>
-        </Card>
-      </div>
+      <EmptyState
+        icon={<Store className="w-16 h-16 text-gray-400" />}
+        title="No Shop Found"
+        message="Unable to load shop settings. Please try refreshing the page or contact support."
+        action={{
+          label: 'Refresh',
+          onClick: () => refetch(),
+        }}
+      />
     );
   }
 
@@ -124,6 +137,7 @@ export function Settings() {
           estimatedDeliveryTime: parseInt(formData.estimatedDeliveryTime),
           estimatedCollectionTime: parseInt(formData.estimatedCollectionTime),
           acceptingOrders: formData.acceptingOrders,
+          language: formData.language,
         },
         printerConfig: formData.printerType === 'network' ? {
           type: 'network' as const,
@@ -138,8 +152,9 @@ export function Settings() {
       });
 
       toast.success('Settings saved successfully!');
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to save settings');
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } } };
+      toast.error(err.response?.data?.message || 'Failed to save settings');
     }
   };
 
@@ -395,6 +410,54 @@ export function Settings() {
               />
               <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
             </label>
+          </div>
+        </Card>
+
+        {/* Voice Agent Language */}
+        <Card title="Voice Agent Language" subtitle="Select the language for the AI voice assistant">
+          <div className="space-y-4">
+            <div>
+              <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
+                <Globe className="w-4 h-4" />
+                <span>Agent Language</span>
+              </label>
+              <select
+                name="language"
+                value={formData.language}
+                onChange={handleChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                <option value="en">English (UK)</option>
+                <option value="uz">O'zbek tili (Uzbek)</option>
+              </select>
+
+              {/* Language Info Box */}
+              <div className="mt-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                <p className="text-xs text-gray-700 mb-2">
+                  <strong>Voice Provider:</strong>
+                  {formData.language === 'en' ? (
+                    <span className="ml-1">🇬🇧 Deepgram (STT) + Cartesia (TTS)</span>
+                  ) : (
+                    <span className="ml-1">🇺🇿 Yandex SpeechKit (STT + TTS)</span>
+                  )}
+                </p>
+
+                <div className="text-xs text-gray-600 space-y-1">
+                  <div>
+                    <strong>Currency:</strong> {getCurrencySymbol(formData.language)}
+                    <span className="ml-2 text-gray-500">
+                      (e.g., {formatCurrency(12.50, formData.language)})
+                    </span>
+                  </div>
+                  <div>
+                    <strong>Phone Format:</strong> {getPhoneExample(formData.language)}
+                  </div>
+                  <div className="mt-2 pt-2 border-t border-gray-300">
+                    <strong>Note:</strong> All prices, phone numbers, and formats will be displayed in the selected language.
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </Card>
 

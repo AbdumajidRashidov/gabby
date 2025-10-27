@@ -2,9 +2,10 @@ import { useOrders } from '@/hooks/useOrders';
 import { Card } from '@/components/ui/Card';
 import { formatCurrency, formatOrderNumber } from '@/utils/formatters';
 import { ShoppingBag, DollarSign, TrendingUp, Clock } from 'lucide-react';
+import { PageError, EmptyState } from '@/components/ui/ErrorState';
 
 export function Dashboard() {
-  const { data: ordersData, isLoading } = useOrders({ limit: 100 });
+  const { data: ordersData, isLoading, error, refetch } = useOrders({ limit: 100 });
 
   const orders = ordersData?.orders || [];
 
@@ -20,12 +21,22 @@ export function Dashboard() {
   if (isLoading) {
     return (
       <div className="p-8">
-        <div className="animate-pulse space-y-4">
+        <div className="animate-pulse space-y-6">
           <div className="h-8 bg-gray-200 rounded w-1/4"></div>
-          <div className="h-32 bg-gray-200 rounded"></div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="h-32 bg-gray-200 rounded"></div>
+            <div className="h-32 bg-gray-200 rounded"></div>
+            <div className="h-32 bg-gray-200 rounded"></div>
+            <div className="h-32 bg-gray-200 rounded"></div>
+          </div>
+          <div className="h-64 bg-gray-200 rounded"></div>
         </div>
       </div>
     );
+  }
+
+  if (error) {
+    return <PageError error={error as Error} onRetry={() => refetch()} />;
   }
 
   return (
@@ -89,10 +100,11 @@ export function Dashboard() {
       {/* Recent Orders */}
       <Card title="Recent Orders" subtitle={`${todayOrders.length} orders today`}>
         {todayOrders.length === 0 ? (
-          <div className="text-center py-12 text-gray-500">
-            <ShoppingBag className="w-12 h-12 mx-auto mb-4 opacity-50" />
-            <p>No orders yet today</p>
-          </div>
+          <EmptyState
+            icon={<ShoppingBag className="w-16 h-16 text-gray-400" />}
+            title="No Orders Yet"
+            message="No orders have been received today. Orders will appear here as they come in."
+          />
         ) : (
           <div className="space-y-3">
             {todayOrders.slice(0, 10).map((order) => (

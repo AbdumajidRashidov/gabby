@@ -4,6 +4,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import dotenv from 'dotenv';
+import path from 'path';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 import { createBullBoard } from '@bull-board/api';
@@ -20,13 +21,34 @@ import { errorHandler } from './middleware/errorHandler';
 import { orderQueue, printQueue, smsQueue } from './queues';
 import logger from './utils/logger';
 
-dotenv.config();
+// Load .env file from the backend directory
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const app = express();
 const httpServer = createServer(app);
+
+// Validate required environment variables
+const MONGODB_URI = process.env.MONGODB_URI;
+if (!MONGODB_URI) {
+  logger.error('MONGODB_URI environment variable is required');
+  process.exit(1);
+}
+
+const DASHBOARD_URL = process.env.DASHBOARD_URL;
+if (!DASHBOARD_URL) {
+  logger.error('DASHBOARD_URL environment variable is required');
+  process.exit(1);
+}
+
+const REDIS_URL = process.env.REDIS_URL;
+if (!REDIS_URL) {
+  logger.error('REDIS_URL environment variable is required');
+  process.exit(1);
+}
+
 const io = new Server(httpServer, {
   cors: {
-    origin: process.env.DASHBOARD_URL || 'http://localhost:5173',
+    origin: DASHBOARD_URL,
     methods: ['GET', 'POST'],
   },
 });
@@ -35,7 +57,6 @@ const io = new Server(httpServer, {
 export { io };
 
 const PORT = process.env.PORT || 3000;
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/pizza_orders';
 
 // Middleware
 app.use(helmet());
@@ -56,7 +77,7 @@ createBullBoard({
 app.use('/admin/queues', serverAdapter.getRouter());
 
 // Health check
-app.get('/health', async (req, res) => {
+app.get('/health', async (_req, res) => {
   try {
     const mongoStatus = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
 
@@ -97,7 +118,7 @@ app.use(errorHandler);
 // Database connection
 async function connectDatabase() {
   try {
-    await mongoose.connect(MONGODB_URI);
+    await mongoose.connect(MONGODB_URI as string);
     logger.info('MongoDB connected', { uri: MONGODB_URI });
   } catch (error) {
     logger.error('MongoDB connection error', { error });

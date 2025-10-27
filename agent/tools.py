@@ -211,12 +211,18 @@ async def calculate_total_impl(
                         "total": 0
                     }
 
-            processed_items.append({
+            # Build item dict, only include size if it has a value
+            processed_item = {
                 "name": item_name,
-                "size": size.capitalize() if size else None,
                 "quantity": quantity,
                 "price": price
-            })
+            }
+
+            # Only add size if it exists
+            if size:
+                processed_item["size"] = size.capitalize()
+
+            processed_items.append(processed_item)
 
         # Call backend API with processed items
         async with session.post(
@@ -355,11 +361,18 @@ async def submit_order_impl(
                     "message": "I need your postcode for delivery. What's your postcode?"
                 }
 
-            payload["address"] = {
+            # Build address object, only include city if provided
+            address = {
                 "postcode": postcode,
-                "line1": order_data.get("address_line1", ""),
-                "city": order_data.get("city", "")
+                "line1": order_data.get("address_line1", "")
             }
+
+            # Only add city if it has a value
+            city = order_data.get("city")
+            if city:
+                address["city"] = city
+
+            payload["address"] = address
 
         logger.info("submitting_order", payload=payload)
 
@@ -733,13 +746,26 @@ async def cancel_order_impl(
                     "message": f"I couldn't find any recent orders for this phone number. Could you check the number is correct, or would you like me to transfer you to someone who can help?"
                 }
 
-            # Filter to only active orders (not already delivered or cancelled)
-            active_orders = [
+            # Filter to only cancellable orders (not already delivered, cancelled, preparing, ready, or out for delivery)
+            cancellable_orders = [
                 order for order in orders
-                if order.get("status") not in ["delivered", "cancelled"]
+                if order.get("status") not in ["delivered", "cancelled", "preparing", "ready", "out_for_delivery"]
             ]
 
-            if not active_orders:
+            if not cancellable_orders:
+                # Check if there are any active orders that can't be cancelled
+                active_non_cancellable = [
+                    order for order in orders
+                    if order.get("status") in ["preparing", "ready", "out_for_delivery"]
+                ]
+
+                if active_non_cancellable:
+                    order_list = ", ".join([f"#{o.get('orderNumber')} ({o.get('status')})" for o in active_non_cancellable])
+                    return {
+                        "success": False,
+                        "message": f"I found your order(s) {order_list}, but they're already being prepared or on the way. I can transfer you to the shop manager who can help you with this. Would you like me to do that?"
+                    }
+
                 return {
                     "success": False,
                     "message": "I found your previous orders, but they've already been completed or cancelled. Is there anything else I can help you with?"
@@ -748,35 +774,43 @@ async def cancel_order_impl(
             # If order_number provided, find that specific order
             target_order = None
             if order_number:
-                for order in active_orders:
+                for order in cancellable_orders:
                     if order.get("orderNumber") == int(order_number):
                         target_order = order
                         break
 
                 if not target_order:
-                    # Order number doesn't match active orders
+                    # Order number doesn't match cancellable orders
                     return {
                         "success": False,
-                        "message": f"I couldn't find order #{order_number} in your active orders. Your active orders are: {', '.join(['#' + str(o.get('orderNumber')) for o in active_orders])}. Which one would you like to cancel?"
+                        "message": f"I couldn't find order #{order_number} in your cancellable orders. Your cancellable orders are: {', '.join(['#' + str(o.get('orderNumber')) for o in cancellable_orders])}. Which one would you like to cancel?"
                     }
             else:
-                # No order number - if there's only one active order, use it
-                if len(active_orders) == 1:
-                    target_order = active_orders[0]
+                # No order number - if there's only one cancellable order, use it
+                if len(cancellable_orders) == 1:
+                    target_order = cancellable_orders[0]
                 else:
-                    # Multiple active orders - need clarification
-                    order_list = ", ".join([f"#{o.get('orderNumber')}" for o in active_orders])
+                    # Multiple cancellable orders - need clarification
+                    order_list = ", ".join([f"#{o.get('orderNumber')}" for o in cancellable_orders])
                     return {
                         "success": False,
                         "needs_clarification": True,
-                        "active_orders": [o.get("orderNumber") for o in active_orders],
-                        "message": f"I found {len(active_orders)} active orders for this number: {order_list}. Which order number would you like to cancel?"
+                        "cancellable_orders": [o.get("orderNumber") for o in cancellable_orders],
+                        "message": f"I found {len(cancellable_orders)} cancellable orders for this number: {order_list}. Which order number would you like to cancel?"
                     }
 
             # We have the target order - attempt cancellation
             order_id = target_order.get("_id")
             order_num = target_order.get("orderNumber")
             order_status = target_order.get("status")
+
+            # Double-check the status before attempting cancellation
+            if order_status in ["preparing", "ready", "out_for_delivery"]:
+                logger.warning("order_not_cancellable", order_number=order_num, status=order_status)
+                return {
+                    "success": False,
+                    "message": f"I'm sorry, but order #{order_num} is already {order_status.replace('_', ' ')}. I can transfer you to the shop manager who can help you with this. Would you like me to do that?"
+                }
 
             logger.info("attempting_cancellation", order_id=order_id, order_number=order_num, status=order_status)
 

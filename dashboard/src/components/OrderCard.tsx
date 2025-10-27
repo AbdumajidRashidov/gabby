@@ -3,6 +3,8 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Clock, MapPin, Package, Phone, User } from 'lucide-react';
 import { Order } from '../types';
+import { formatCurrency, formatPhone } from '../utils/formatters';
+import { useShopLanguage } from '../hooks/useShopLanguage';
 
 interface OrderCardProps {
   order: Order;
@@ -12,6 +14,7 @@ interface OrderCardProps {
 const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
   // Disable dragging for cancelled orders
   const isCancelled = order.status === 'cancelled';
+  const language = useShopLanguage();
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging: isSortableDragging } = useSortable({
     id: order._id,
@@ -67,7 +70,7 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
         </div>
         <div className="flex items-center gap-2 text-sm text-gray-600">
           <Phone className="w-4 h-4 flex-shrink-0" />
-          <span>{order.customerPhone}</span>
+          <span>{formatPhone(order.customerPhone, language)}</span>
         </div>
         {order.orderType === 'delivery' && order.address && (
           <div className="flex items-start gap-2 text-sm text-gray-600">
@@ -96,7 +99,7 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
                 {item.size && <span className="text-gray-500 text-xs ml-1">({item.size})</span>}
               </div>
               <span className="text-gray-900 font-medium whitespace-nowrap">
-                £{(item.price * item.quantity).toFixed(2)}
+                {formatCurrency(item.price * item.quantity, language)}
               </span>
             </div>
           ))}
@@ -110,12 +113,12 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
       <div className="mb-3 pb-3 border-b border-gray-200 space-y-1">
         <div className="flex items-center justify-between text-sm text-gray-600">
           <span>Subtotal</span>
-          <span>£{order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0).toFixed(2)}</span>
+          <span>{formatCurrency(order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0), language)}</span>
         </div>
         {order.orderType === 'delivery' && (
           <div className="flex items-center justify-between text-sm text-gray-600">
             <span>Delivery Fee</span>
-            <span>£{(order.total - order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0)).toFixed(2)}</span>
+            <span>{formatCurrency(order.total - order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0), language)}</span>
           </div>
         )}
       </div>
@@ -124,7 +127,7 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
       <div className="flex items-center justify-between">
         <div>
           <div className="text-xs text-gray-500 mb-1">Total</div>
-          <div className="text-lg font-bold text-gray-900">£{order.total.toFixed(2)}</div>
+          <div className="text-lg font-bold text-gray-900">{formatCurrency(order.total, language)}</div>
         </div>
         {order.estimatedTime && (
           <div className="flex items-center gap-1 text-xs text-gray-600">

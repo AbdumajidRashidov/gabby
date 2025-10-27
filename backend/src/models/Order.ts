@@ -49,7 +49,15 @@ const orderSchema = new Schema<IOrder>(
     customerPhone: {
       type: String,
       required: true,
-      match: /^0[127]\d{8,9}$/,
+      validate: {
+        validator: function(v: string) {
+          // UK format: 07123456789 or 01234567890 (10-11 digits starting with 0)
+          // International UK: +447123456789 (13 digits)
+          // Uzbek: +998901234567 (12 digits starting with +998)
+          return /^0[1-9]\d{8,9}$/.test(v) || /^\+44[1-9]\d{9,10}$/.test(v) || /^\+998[0-9]{9}$/.test(v);
+        },
+        message: (props: any) => `${props.value} is not a valid UK or Uzbek phone number!`
+      }
     },
     orderType: {
       type: String,

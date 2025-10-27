@@ -9,12 +9,34 @@ import { AuthenticatedRequest } from '../types';
 
 const router = Router();
 
+// Menu item schema
+const menuItemSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().optional(),
+  category: z.enum(['pizza', 'sides', 'drinks', 'desserts']),
+  sizes: z.record(z.string(), z.number()).optional(), // Record<string, number> for size:price mapping
+  price: z.number().min(0).optional(),
+  available: z.boolean().optional(),
+  imageUrl: z.string().url().optional(),
+});
+
+// Opening hours schema
+const openingHoursSchema = z.record(
+  z.string(), // day of week
+  z.object({
+    open: z.string(), // time like "09:00"
+    close: z.string(), // time like "22:00"
+    closed: z.boolean().optional(),
+  })
+).optional();
+
 const createShopSchema = z.object({
   name: z.string().min(1, 'Shop name is required'),
-  phone: z.string().regex(/^\+44\d{10}$/, 'Phone must be in format +44xxxxxxxxxx'),
+  phone: z.string().regex(/^\+44\d{10}$|^\+998\d{9}$/, 'Phone must be UK (+44) or Uzbek (+998) format'),
   email: z.string().email('Invalid email address'),
-  ownerMobile: z.string().regex(/^\+44\d{10}$/, 'Owner mobile must be in format +44xxxxxxxxxx'),
-  menu: z.array(z.any()).optional(),
+  ownerMobile: z.string().regex(/^\+44\d{10}$|^\+998\d{9}$/, 'Owner mobile must be UK (+44) or Uzbek (+998) format'),
+  menu: z.array(menuItemSchema).optional(),
   deliveryAreas: z.array(z.string()).optional(),
   settings: z
     .object({
@@ -22,18 +44,19 @@ const createShopSchema = z.object({
       deliveryFee: z.number().min(0, 'Delivery fee must be positive').optional(),
       estimatedDeliveryTime: z.number().min(1, 'Delivery time must be at least 1 minute').optional(),
       estimatedCollectionTime: z.number().min(1, 'Collection time must be at least 1 minute').optional(),
+      language: z.enum(['en', 'uz'], { errorMap: () => ({ message: 'Language must be either "en" (English) or "uz" (Uzbek)' }) }).optional(),
     })
     .optional(),
 });
 
 const updateShopSchema = z.object({
   name: z.string().min(1, 'Shop name is required').optional(),
-  phone: z.string().regex(/^\+44\d{10}$/, 'Phone must be in format +44xxxxxxxxxx').optional(),
+  phone: z.string().regex(/^\+44\d{10}$|^\+998\d{9}$/, 'Phone must be UK (+44) or Uzbek (+998) format').optional(),
   email: z.string().email('Invalid email address').optional(),
-  ownerMobile: z.string().regex(/^\+44\d{10}$/, 'Owner mobile must be in format +44xxxxxxxxxx').optional(),
-  menu: z.array(z.any()).optional(),
+  ownerMobile: z.string().regex(/^\+44\d{10}$|^\+998\d{9}$/, 'Owner mobile must be UK (+44) or Uzbek (+998) format').optional(),
+  menu: z.array(menuItemSchema).optional(),
   deliveryAreas: z.array(z.string()).optional(),
-  openingHours: z.any().optional(),
+  openingHours: openingHoursSchema,
   printerConfig: z
     .object({
       type: z.enum(['network', 'usb']),
@@ -50,6 +73,7 @@ const updateShopSchema = z.object({
       estimatedDeliveryTime: z.number().min(1, 'Delivery time must be at least 1 minute').optional(),
       estimatedCollectionTime: z.number().min(1, 'Collection time must be at least 1 minute').optional(),
       acceptingOrders: z.boolean().optional(),
+      language: z.enum(['en', 'uz'], { errorMap: () => ({ message: 'Language must be either "en" (English) or "uz" (Uzbek)' }) }).optional(),
     })
     .optional(),
 });

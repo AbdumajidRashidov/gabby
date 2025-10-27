@@ -40,8 +40,9 @@ export function useUpdateMenu() {
       queryClient.invalidateQueries({ queryKey: ['menu', shopId] });
       toast.success('Menu updated successfully');
     },
-    onError: (error: any) => {
-      toast.error(error?.response?.data?.message || 'Failed to update menu');
+    onError: (error: unknown) => {
+      const err = error as { response?: { data?: { message?: string } } };
+      toast.error(err?.response?.data?.message || 'Failed to update menu');
     },
   });
 }

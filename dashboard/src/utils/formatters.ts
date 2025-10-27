@@ -1,10 +1,12 @@
 import { format, formatDistanceToNow } from 'date-fns';
+import {
+  formatCurrency as formatCurrencyLocale,
+  formatPhoneNumber as formatPhoneLocale,
+  formatDateTime as formatDateTimeLocale
+} from './locale';
 
-export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency: 'GBP',
-  }).format(amount);
+export function formatCurrency(amount: number, language?: string): string {
+  return formatCurrencyLocale(amount, language);
 }
 
 export function formatDate(
@@ -14,13 +16,8 @@ export function formatDate(
   return format(new Date(date), formatStr);
 }
 
-export function formatPhone(phone: string): string {
-  // Format +44XXXXXXXXXX as +44 XXXX XXX XXX
-  if (phone.startsWith('+44')) {
-    const digits = phone.slice(3);
-    return `+44 ${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
-  }
-  return phone;
+export function formatPhone(phone: string, language?: string): string {
+  return formatPhoneLocale(phone, language);
 }
 
 export function formatPostcode(postcode: string): string {

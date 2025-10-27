@@ -70,13 +70,13 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({ orders, onStatusChange, isUpd
 
     // Prevent moving orders to cancelled status via drag and drop
     if (newStatus === 'cancelled') {
-      console.warn('[Kanban] Cannot move orders to cancelled status via drag and drop');
+      // Cannot move orders to cancelled status via drag and drop
       return;
     }
 
     // Prevent moving cancelled orders
     if (order.status === 'cancelled') {
-      console.warn('[Kanban] Cannot move cancelled orders');
+      // Cannot move cancelled orders
       return;
     }
 

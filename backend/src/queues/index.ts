@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import Bull from 'bull';
 import { PrinterService } from '../services/printer';
 import { SMSService } from '../services/sms';
@@ -6,7 +7,11 @@ import Shop from '../models/Shop';
 import logger from '../utils/logger';
 import axios from 'axios';
 
-const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
+const redisUrl = process.env.REDIS_URL;
+if (!redisUrl) {
+  logger.error('REDIS_URL environment variable is required');
+  throw new Error('REDIS_URL environment variable is required');
+}
 
 // Queue definitions
 export const orderQueue = new Bull('order-processing', redisUrl, {
@@ -49,7 +54,7 @@ orderQueue.process('process-order', async (job) => {
       throw new Error('Order not found');
     }
 
-    const shop = order.shopId as any;
+    const shop = order.shopId as typeof Shop.prototype;
 
     // Call POS webhook if configured
     if (shop.posWebhook) {
@@ -79,17 +84,18 @@ orderQueue.process('process-order', async (job) => {
           webhook: shop.posWebhook,
           attempt: job.attemptsMade + 1,
         });
-      } catch (error: any) {
+      } catch (error: unknown) {
+        const err = error as Error & { response?: { status?: number } };
         logger.error('POS webhook failed', {
           orderId,
           webhook: shop.posWebhook,
           attempt: job.attemptsMade + 1,
-          error: error.message,
-          statusCode: error.response?.status,
+          error: err.message || 'Unknown error',
+          statusCode: err.response?.status,
         });
         // Throw error to trigger retry if attempts remain
         if (job.attemptsMade < 2) {
-          throw new Error(`POS webhook failed: ${error.message}`);
+          throw new Error(`POS webhook failed: ${err.message || 'Unknown error'}`);
         }
         // After all retries exhausted, just log (don't fail the order)
       }
@@ -117,7 +123,7 @@ printQueue.process('print-order', async (job) => {
       throw new Error('Order not found');
     }
 
-    const shop = order.shopId as any;
+    const shop = order.shopId as typeof Shop.prototype;
 
     if (shop.printerConfig && shop.printerConfig.type === 'network') {
       await PrinterService.printOrder(order, shop.printerConfig);

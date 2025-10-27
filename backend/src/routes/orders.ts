@@ -99,8 +99,9 @@ router.post('/', validateRequest(createOrderSchema), async (req: Request, res: R
         shopId: shop._id,
         total: savedOrder.total,
       });
-    } catch (saveError: any) {
-      logger.error('Failed to save order to database', { error: saveError });
+    } catch (saveError: unknown) {
+      const errorMessage = saveError instanceof Error ? saveError.message : 'Unknown error';
+      logger.error('Failed to save order to database', { error: errorMessage, stack: saveError instanceof Error ? saveError.stack : undefined });
       res.status(500).json({
         success: false,
         message: 'Failed to create order',
@@ -117,11 +118,12 @@ router.post('/', validateRequest(createOrderSchema), async (req: Request, res: R
         smsQueue.add('send-confirmation', { orderId: savedOrder._id }),
       ]);
       logger.info('Order queued for processing', { orderId: savedOrder._id });
-    } catch (queueError: any) {
+    } catch (queueError: unknown) {
       // Log error but don't fail the request - queues have retry logic
+      const errorMessage = queueError instanceof Error ? queueError.message : 'Unknown error';
       logger.error('Failed to queue order tasks', {
         orderId: savedOrder._id,
-        error: queueError,
+        error: errorMessage,
       });
       // Order is still saved, tasks will be retried
     }
@@ -131,11 +133,12 @@ router.post('/', validateRequest(createOrderSchema), async (req: Request, res: R
       const populatedOrder = await Order.findById(savedOrder._id).populate('shopId', 'name phone');
       io.to(`shop:${shop._id}`).emit('order:created', populatedOrder);
       logger.info('Socket event emitted', { event: 'order:created', orderId: savedOrder._id });
-    } catch (socketError: any) {
+    } catch (socketError: unknown) {
       // Non-critical error, just log it
+      const errorMessage = socketError instanceof Error ? socketError.message : 'Unknown error';
       logger.error('Failed to emit socket event', {
         orderId: savedOrder._id,
-        error: socketError,
+        error: errorMessage,
       });
     }
 

@@ -6,11 +6,12 @@ from pydantic import Field
 from livekit.agents import JobContext
 from livekit.agents.llm import function_tool
 from livekit.agents.voice import Agent, AgentSession, RunContext
-from livekit.plugins import deepgram, cartesia, silero, google
+from livekit.plugins import google
 
 from config import config
 from prompts import get_system_prompt
 from state_manager import OrderStateManager
+from agent_providers import create_stt_provider, create_tts_provider, create_vad_provider
 from tools import (
     validate_postcode_impl,
     check_item_availability_impl,
@@ -27,34 +28,35 @@ logger = structlog.get_logger()
 class PizzaOrderAgent(Agent):
     """Voice agent for taking pizza orders"""
 
-    def __init__(self, shop_config: dict, state_manager: OrderStateManager):
+    def __init__(self, shop_config: dict, state_manager: OrderStateManager, language: str = "en"):
         self.shop_config = shop_config
         self.state_manager = state_manager
+        self.language = language
         self.http_session = None  # Will be created when needed
 
+        logger.info("initializing_agent", language=language, shop_name=shop_config.get("name"))
+
+        # Create language-specific providers
+        stt_provider = create_stt_provider(language)
+        tts_provider = create_tts_provider(language)
+        vad_provider = create_vad_provider()
+
         super().__init__(
-            instructions=get_system_prompt(shop_config),
-            stt=deepgram.STT(
-                api_key=config.deepgram_api_key,
-                model=config.deepgram_model,
-                language=config.deepgram_language,
-            ),
+            instructions=get_system_prompt(shop_config, language),
+            stt=stt_provider,
             llm=google.LLM(
                 model=config.gemini_model,
                 api_key=config.gemini_api_key,
             ),
-            tts=cartesia.TTS(
-                api_key=config.cartesia_api_key,
-                voice=config.cartesia_voice_id,
-                language="en"
-            ),
-            vad=silero.VAD.load()
+            tts=tts_provider,
+            vad=vad_provider
         )
 
     async def _get_http_session(self) -> aiohttp.ClientSession:
-        """Get or create HTTP session"""
+        """Get or create HTTP session with timeout"""
         if self.http_session is None or self.http_session.closed:
-            self.http_session = aiohttp.ClientSession()
+            timeout = aiohttp.ClientTimeout(total=30, connect=10, sock_read=30)
+            self.http_session = aiohttp.ClientSession(timeout=timeout)
         return self.http_session
 
     @function_tool()
@@ -319,7 +321,8 @@ async def entrypoint(ctx: JobContext):
     )
 
     # Fetch shop configuration from backend
-    async with aiohttp.ClientSession() as temp_session:
+    timeout = aiohttp.ClientTimeout(total=30, connect=10, sock_read=30)
+    async with aiohttp.ClientSession(timeout=timeout) as temp_session:
         # If no shop_id (console mode), use fallback logic
         if not shop_id:
             logger.warning("no_shop_id_found", message="Using fallback for console/test mode")
@@ -384,6 +387,10 @@ async def entrypoint(ctx: JobContext):
                 "settings": {}
             }
 
+    # Extract language from shop configuration
+    language = shop_config.get("settings", {}).get("language", "en")
+    logger.info("shop_language_detected", language=language, shop_name=shop_config.get("name"))
+
     # Initialize state manager
     state_manager = OrderStateManager(config.redis_url, shop_id)
     state_manager.initialize(call_sid)
@@ -393,10 +400,11 @@ async def entrypoint(ctx: JobContext):
         # Create agent session
         agent_session = AgentSession()
 
-        # Create and start the pizza agent
+        # Create and start the pizza agent with language support
         pizza_agent = PizzaOrderAgent(
             shop_config=shop_config,
-            state_manager=state_manager
+            state_manager=state_manager,
+            language=language
         )
 
         await agent_session.start(

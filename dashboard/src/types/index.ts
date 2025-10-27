@@ -84,6 +84,7 @@ export interface ShopSettings {
   estimatedDeliveryTime: number;
   estimatedCollectionTime: number;
   acceptingOrders: boolean;
+  language?: 'en' | 'uz';  // Voice agent language: en (English) or uz (Uzbek)
 }
 
 export interface PrinterConfig {

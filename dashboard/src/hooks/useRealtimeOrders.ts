@@ -19,9 +19,8 @@ export function useRealtimeOrders(shopId?: string) {
     }
 
     // Handle new orders
-    const handleOrderCreated = (order: Order) => {
-      console.log('[Realtime] New order received:', order);
-
+    const handleOrderCreated = (data: unknown) => {
+      const order = data as Order;
       // Show toast notification
       toast.success(`New order #${order.orderNumber} received!`, {
         duration: 5000,
@@ -42,9 +41,8 @@ export function useRealtimeOrders(shopId?: string) {
     };
 
     // Handle order updates
-    const handleOrderUpdated = (order: Order) => {
-      console.log('[Realtime] Order updated:', order);
-
+    const handleOrderUpdated = (data: unknown) => {
+      const order = data as Order;
       // Update React Query cache
       queryClient.setQueryData(['orders'], (oldData: any) => {
         if (!oldData) return { orders: [order] };
@@ -61,9 +59,8 @@ export function useRealtimeOrders(shopId?: string) {
     };
 
     // Handle order cancellation
-    const handleOrderCancelled = (order: Order) => {
-      console.log('[Realtime] Order cancelled:', order);
-
+    const handleOrderCancelled = (data: unknown) => {
+      const order = data as Order;
       // Show toast notification
       toast.error(`Order #${order.orderNumber} has been cancelled`, {
         duration: 4000,
@@ -86,9 +83,8 @@ export function useRealtimeOrders(shopId?: string) {
     };
 
     // Handle order modification
-    const handleOrderModified = (order: Order) => {
-      console.log('[Realtime] Order modified:', order);
-
+    const handleOrderModified = (data: unknown) => {
+      const order = data as Order;
       // Show toast notification
       toast.success(`Order #${order.orderNumber} has been modified`, {
         duration: 4000,
