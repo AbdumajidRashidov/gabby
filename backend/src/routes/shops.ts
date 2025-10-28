@@ -31,6 +31,28 @@ const openingHoursSchema = z.record(
   })
 ).optional();
 
+// Discount schema
+const discountSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1, 'Discount name is required'),
+  description: z.string().min(1, 'Discount description is required'),
+  enabled: z.boolean().default(true),
+  type: z.enum(['percentage', 'fixed_amount', 'buy_x_get_y']),
+  value: z.number().min(0, 'Discount value must be positive'),
+  conditions: z.object({
+    orderType: z.enum(['delivery', 'collection']).optional(),
+    minSubtotal: z.number().min(0).optional(),
+    daysOfWeek: z.array(z.number().min(0).max(6)).optional(), // 0=Sunday to 6=Saturday
+    category: z.enum(['pizza', 'sides', 'drinks', 'desserts']).optional(),
+    itemNameContains: z.string().optional(),
+  }).optional(),
+  buyXGetY: z.object({
+    buyQuantity: z.number().min(1),
+    getQuantity: z.number().min(1),
+    itemNameContains: z.string().optional(),
+  }).optional(),
+});
+
 const createShopSchema = z.object({
   name: z.string().min(1, 'Shop name is required'),
   phone: z.string().regex(/^\+44\d{10}$|^\+998\d{9}$/, 'Phone must be UK (+44) or Uzbek (+998) format'),
@@ -38,6 +60,7 @@ const createShopSchema = z.object({
   ownerMobile: z.string().regex(/^\+44\d{10}$|^\+998\d{9}$/, 'Owner mobile must be UK (+44) or Uzbek (+998) format'),
   menu: z.array(menuItemSchema).optional(),
   deliveryAreas: z.array(z.string()).optional(),
+  discounts: z.array(discountSchema).optional(),
   settings: z
     .object({
       minimumDeliveryOrder: z.number().min(0, 'Minimum order must be positive').optional(),
@@ -56,6 +79,7 @@ const updateShopSchema = z.object({
   ownerMobile: z.string().regex(/^\+44\d{10}$|^\+998\d{9}$/, 'Owner mobile must be UK (+44) or Uzbek (+998) format').optional(),
   menu: z.array(menuItemSchema).optional(),
   deliveryAreas: z.array(z.string()).optional(),
+  discounts: z.array(discountSchema).optional(),
   openingHours: openingHoursSchema,
   printerConfig: z
     .object({

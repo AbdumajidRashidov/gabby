@@ -23,11 +23,11 @@ const createOrderSchema = z.object({
       size: z.string().optional(),
       quantity: z.number().min(1),
       price: z.number().min(0),
-      specialInstructions: z.string().optional(),
+      specialInstructions: z.string().nullable().optional(),
     })
   ),
   total: z.number().min(0),
-  specialInstructions: z.string().optional(),
+  specialInstructions: z.string().nullable().optional(),
   address: z
     .object({
       line1: z.string().optional(),
@@ -180,33 +180,100 @@ router.post(
       let subtotal = items.reduce((sum: number, item: any) => sum + item.price * item.quantity, 0);
 
       let discount = 0;
-      let dealApplied = null;
+      let dealApplied: string[] = [];
       let freeGarlicBread = false;
 
-      // Apply deals
-      const today = new Date().getDay(); // 0 = Sunday, 2 = Tuesday
+      // Apply configurable discounts from shop settings
+      const today = new Date().getDay(); // 0 = Sunday, 1 = Monday, etc.
+      const enabledDiscounts = shop.discounts?.filter(d => d.enabled) || [];
 
-      // Tuesday 2-for-1 on pizzas
-      if (today === 2) {
-        const pizzas = items.filter((item: any) => item.name.toLowerCase().includes('pizza'));
-        if (pizzas.length >= 2) {
-          // Sort by price and discount the cheapest
-          const sortedPizzas = pizzas.sort((a: any, b: any) => a.price - b.price);
-          discount += sortedPizzas[0].price * sortedPizzas[0].quantity;
-          dealApplied = 'Tuesday 2-for-1 Pizza';
+      for (const discountRule of enabledDiscounts) {
+        // Check if conditions match
+        const conditions = discountRule.conditions || {};
+
+        // Check order type condition
+        if (conditions.orderType && conditions.orderType !== orderType) {
+          continue;
         }
-      }
 
-      // Free garlic bread over £25
-      if (subtotal >= 25) {
-        freeGarlicBread = true;
-        // Note: This is just a flag, not applied to price
-      }
+        // Check minimum subtotal condition
+        if (conditions.minSubtotal && subtotal < conditions.minSubtotal) {
+          continue;
+        }
 
-      // Collection discount (10%)
-      if (orderType === 'collection') {
-        discount += subtotal * 0.1;
-        dealApplied = dealApplied ? `${dealApplied} + Collection Discount` : '10% Collection Discount';
+        // Check day of week condition
+        if (conditions.daysOfWeek && conditions.daysOfWeek.length > 0) {
+          if (!conditions.daysOfWeek.includes(today)) {
+            continue;
+          }
+        }
+
+        // Apply discount based on type
+        if (discountRule.type === 'percentage') {
+          // Percentage discount
+          let discountAmount = 0;
+
+          if (conditions.category || conditions.itemNameContains) {
+            // Apply to specific items
+            const matchingItems = items.filter((item: any) => {
+              const categoryMatch = !conditions.category || item.category === conditions.category;
+              const nameMatch = !conditions.itemNameContains ||
+                item.name.toLowerCase().includes(conditions.itemNameContains.toLowerCase());
+              return categoryMatch && nameMatch;
+            });
+
+            const matchingSubtotal = matchingItems.reduce((sum: number, item: any) =>
+              sum + item.price * item.quantity, 0);
+            discountAmount = matchingSubtotal * (discountRule.value / 100);
+          } else {
+            // Apply to entire order
+            discountAmount = subtotal * (discountRule.value / 100);
+          }
+
+          discount += discountAmount;
+          dealApplied.push(discountRule.name);
+
+        } else if (discountRule.type === 'fixed_amount') {
+          // Fixed amount discount
+          discount += discountRule.value;
+          dealApplied.push(discountRule.name);
+
+        } else if (discountRule.type === 'buy_x_get_y' && discountRule.buyXGetY) {
+          // Buy X get Y discount (e.g., 2-for-1)
+          const { buyQuantity, getQuantity, itemNameContains } = discountRule.buyXGetY;
+
+          const matchingItems = items.filter((item: any) => {
+            if (!itemNameContains) return true;
+            return item.name.toLowerCase().includes(itemNameContains.toLowerCase());
+          });
+
+          const totalMatchingQty = matchingItems.reduce((sum: number, item: any) =>
+            sum + item.quantity, 0);
+
+          // Calculate how many free items customer gets
+          const setsEarned = Math.floor(totalMatchingQty / buyQuantity);
+          const freeItems = setsEarned * getQuantity;
+
+          if (freeItems > 0) {
+            // Sort matching items by price and discount the cheapest ones
+            const sortedItems = [...matchingItems].sort((a: any, b: any) => a.price - b.price);
+            let remainingFreeItems = freeItems;
+
+            for (const item of sortedItems) {
+              if (remainingFreeItems <= 0) break;
+              const itemsToDiscount = Math.min(remainingFreeItems, item.quantity);
+              discount += item.price * itemsToDiscount;
+              remainingFreeItems -= itemsToDiscount;
+            }
+
+            dealApplied.push(discountRule.name);
+          }
+        }
+
+        // Check for free garlic bread flag (special case)
+        if (discountRule.name.toLowerCase().includes('free garlic bread')) {
+          freeGarlicBread = true;
+        }
       }
 
       // Delivery fee
@@ -220,7 +287,7 @@ router.post(
         deliveryFee: parseFloat(deliveryFee.toFixed(2)),
         total: parseFloat(total.toFixed(2)),
         freeGarlicBread,
-        dealApplied,
+        dealApplied: dealApplied.length > 0 ? dealApplied.join(' + ') : null,
       });
     } catch (error) {
       logger.error('Total calculation error', { error });

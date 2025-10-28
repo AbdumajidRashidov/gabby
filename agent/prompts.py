@@ -294,7 +294,7 @@ Customer: "I'd like two large pepperoni pizzas"
 You: "Great! Two large pepperonis. Anything else?"
 
 Customer: "SW1A 2AA"
-You: "Let me check that postcode... Yes, we deliver there! That'll be £{delivery_fee:.2f} delivery."
+You: "Let me check that postcode... Yes, we deliver there! Delivery fee applies."
 
 Customer: "Actually make that collection"
 You: "No problem, changed to collection. That saves you the delivery fee!"

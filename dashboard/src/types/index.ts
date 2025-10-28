@@ -7,6 +7,7 @@ export interface Shop {
   menu: MenuItem[];
   deliveryAreas: string[];
   openingHours: OpeningHours;
+  discounts: Discount[];
   printerConfig?: PrinterConfig;
   posWebhook?: string;
   settings: ShopSettings;
@@ -85,6 +86,32 @@ export interface ShopSettings {
   estimatedCollectionTime: number;
   acceptingOrders: boolean;
   language?: 'en' | 'uz';  // Voice agent language: en (English) or uz (Uzbek)
+}
+
+export interface BuyXGetY {
+  buyQuantity: number;
+  getQuantity: number;
+  itemNameContains?: string;
+  category?: 'pizza' | 'sides' | 'drinks' | 'desserts';
+}
+
+export interface DiscountConditions {
+  orderType?: 'delivery' | 'collection';
+  minSubtotal?: number;
+  daysOfWeek?: number[]; // 0 = Sunday, 1 = Monday, etc.
+  category?: 'pizza' | 'sides' | 'drinks' | 'desserts';
+  itemNameContains?: string;
+}
+
+export interface Discount {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  type: 'percentage' | 'fixed_amount' | 'buy_x_get_y';
+  value: number; // For percentage (0-100) or fixed amount
+  conditions?: DiscountConditions;
+  buyXGetY?: BuyXGetY;
 }
 
 export interface PrinterConfig {

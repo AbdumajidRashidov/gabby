@@ -28,6 +28,27 @@ export interface IOpeningHours {
   [key: string]: IDayHours | undefined;
 }
 
+export interface IDiscount {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  type: 'percentage' | 'fixed_amount' | 'buy_x_get_y';
+  value: number; // For percentage (0-100) or fixed amount
+  conditions?: {
+    orderType?: 'delivery' | 'collection'; // Apply only to specific order type
+    minSubtotal?: number; // Minimum order subtotal required
+    daysOfWeek?: number[]; // 0=Sunday, 1=Monday, etc.
+    category?: 'pizza' | 'sides' | 'drinks' | 'desserts'; // Apply to specific category
+    itemNameContains?: string; // Apply to items containing this text
+  };
+  buyXGetY?: {
+    buyQuantity: number;
+    getQuantity: number;
+    itemNameContains?: string; // e.g., "pizza" for 2-for-1 pizzas
+  };
+}
+
 export interface IShop extends Document {
   name: string;
   phone: string;
@@ -36,6 +57,7 @@ export interface IShop extends Document {
   menu: IMenuItem[];
   deliveryAreas: string[];
   openingHours: IOpeningHours;
+  discounts: IDiscount[]; // Configurable discounts
   printerConfig?: {
     type: 'network' | 'usb';
     host?: string;
@@ -118,6 +140,41 @@ const shopSchema = new Schema<IShop>(
     openingHours: {
       type: Schema.Types.Mixed, // Complex nested structure
       default: {},
+    },
+    discounts: {
+      type: [
+        {
+          id: { type: String, required: true },
+          name: { type: String, required: true },
+          description: { type: String, required: true },
+          enabled: { type: Boolean, default: true },
+          type: {
+            type: String,
+            enum: ['percentage', 'fixed_amount', 'buy_x_get_y'],
+            required: true,
+          },
+          value: { type: Number, required: true },
+          conditions: {
+            orderType: {
+              type: String,
+              enum: ['delivery', 'collection'],
+            },
+            minSubtotal: Number,
+            daysOfWeek: [Number],
+            category: {
+              type: String,
+              enum: ['pizza', 'sides', 'drinks', 'desserts'],
+            },
+            itemNameContains: String,
+          },
+          buyXGetY: {
+            buyQuantity: Number,
+            getQuantity: Number,
+            itemNameContains: String,
+          },
+        },
+      ],
+      default: [],
     },
     printerConfig: {
       type: {
