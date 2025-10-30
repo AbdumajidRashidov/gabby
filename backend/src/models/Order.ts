@@ -16,6 +16,10 @@ export interface IOrder extends Document {
     specialInstructions?: string;
   }>;
   total: number;
+  subtotal?: number;
+  discount?: number;
+  discountApplied?: string;
+  deliveryFee?: number;
   status: 'pending' | 'confirmed' | 'preparing' | 'ready' | 'out_for_delivery' | 'delivered' | 'cancelled';
   specialInstructions?: string;
   address?: {
@@ -89,6 +93,23 @@ const orderSchema = new Schema<IOrder>(
       type: Number,
       required: true,
       min: 0,
+    },
+    subtotal: {
+      type: Number,
+      min: 0,
+    },
+    discount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    discountApplied: {
+      type: String,
+    },
+    deliveryFee: {
+      type: Number,
+      min: 0,
+      default: 0,
     },
     status: {
       type: String,

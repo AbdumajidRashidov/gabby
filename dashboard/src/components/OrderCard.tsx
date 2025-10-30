@@ -109,19 +109,41 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
         </div>
       </div>
 
-      {/* Total Breakdown */}
-      <div className="mb-3 pb-3 border-b border-gray-200 space-y-1">
-        <div className="flex items-center justify-between text-sm text-gray-600">
-          <span>Subtotal</span>
-          <span>{formatCurrency(order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0), language)}</span>
+      {/* Total Breakdown - only show if there's something to display */}
+      {((order.subtotal !== undefined && order.subtotal !== null) ||
+        (order.discount && order.discount > 0) ||
+        (order.orderType === 'delivery' && order.deliveryFee !== undefined && order.deliveryFee !== null && order.deliveryFee > 0)) && (
+        <div className="mb-3 pb-3 border-b border-gray-200 space-y-1">
+          {/* Show subtotal if available */}
+          {(order.subtotal !== undefined && order.subtotal !== null) && (
+            <div className="flex items-center justify-between text-sm text-gray-600">
+              <span>Subtotal</span>
+              <span>{formatCurrency(order.subtotal, language)}</span>
+            </div>
+          )}
+
+          {/* Show discount if it exists and is greater than 0 */}
+          {order.discount && order.discount > 0 && (
+            <div className="flex items-center justify-between text-sm text-green-600">
+              <span className="flex items-center gap-1">
+                Discount
+                {order.discountApplied && (
+                  <span className="text-xs text-gray-500">({order.discountApplied})</span>
+                )}
+              </span>
+              <span>-{formatCurrency(order.discount, language)}</span>
+            </div>
+          )}
+
+          {/* Show delivery fee if it exists and is greater than 0 */}
+          {order.orderType === 'delivery' && order.deliveryFee !== undefined && order.deliveryFee !== null && order.deliveryFee > 0 && (
+            <div className="flex items-center justify-between text-sm text-gray-600">
+              <span>Delivery Fee</span>
+              <span>{formatCurrency(order.deliveryFee, language)}</span>
+            </div>
+          )}
         </div>
-        {order.orderType === 'delivery' && (
-          <div className="flex items-center justify-between text-sm text-gray-600">
-            <span>Delivery Fee</span>
-            <span>{formatCurrency(order.total - order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0), language)}</span>
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Footer */}
       <div className="flex items-center justify-between">

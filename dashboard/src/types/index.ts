@@ -36,6 +36,10 @@ export interface Order {
   orderType: 'delivery' | 'collection';
   items: OrderItem[];
   total: number;
+  subtotal?: number;
+  discount?: number;
+  discountApplied?: string;
+  deliveryFee?: number;
   status: OrderStatus;
   specialInstructions?: string;
   address?: Address;

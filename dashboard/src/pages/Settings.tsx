@@ -7,6 +7,28 @@ import { Store, Clock, Printer, DollarSign, MapPin, Phone, Mail, User, Shield, G
 import { toast } from 'react-hot-toast';
 import { getCurrencySymbol, getPhoneExample, formatCurrency } from '@/utils/locale';
 import { PageError, EmptyState } from '@/components/ui/ErrorState';
+import { DiscountManager } from '@/components/settings/DiscountManager';
+
+interface Discount {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  type: 'percentage' | 'fixed_amount' | 'buy_x_get_y';
+  value: number;
+  conditions?: {
+    orderType?: 'delivery' | 'collection';
+    minSubtotal?: number;
+    daysOfWeek?: number[];
+    category?: 'pizza' | 'sides' | 'drinks' | 'desserts';
+    itemNameContains?: string;
+  };
+  buyXGetY?: {
+    buyQuantity: number;
+    getQuantity: number;
+    itemNameContains?: string;
+  };
+}
 
 interface SettingsForm {
   name: string;
@@ -23,6 +45,7 @@ interface SettingsForm {
   printerType: 'network' | 'none' | 'usb';
   printerHost: string;
   printerPort: string;
+  discounts: Discount[];
 }
 
 export function Settings() {
@@ -45,6 +68,7 @@ export function Settings() {
     printerType: 'none',
     printerHost: '',
     printerPort: '9100',
+    discounts: [],
   });
 
   const currentShop = isSuperAdmin
@@ -68,6 +92,7 @@ export function Settings() {
         printerType: currentShop.printerConfig?.type || 'none',
         printerHost: currentShop.printerConfig?.host || '',
         printerPort: currentShop.printerConfig?.port?.toString() || '9100',
+        discounts: currentShop.discounts || [],
       });
     }
   }, [currentShop]);
@@ -131,6 +156,7 @@ export function Settings() {
         email: formData.email,
         ownerMobile: formData.ownerMobile,
         deliveryAreas,
+        discounts: formData.discounts,
         settings: {
           minimumDeliveryOrder: parseFloat(formData.minimumDeliveryOrder),
           deliveryFee: parseFloat(formData.deliveryFee),
@@ -459,6 +485,15 @@ export function Settings() {
               </div>
             </div>
           </div>
+        </Card>
+
+        {/* Discounts */}
+        <Card title="Discount Settings" subtitle="Configure promotional discounts and deals">
+          <DiscountManager
+            discounts={formData.discounts}
+            onChange={(discounts) => setFormData({ ...formData, discounts })}
+            language={formData.language}
+          />
         </Card>
 
         {/* API Key Display */}

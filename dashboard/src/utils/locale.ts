@@ -97,32 +97,35 @@ export function formatPhoneNumber(phone: string, language?: string): string {
   const digits = phone.replace(/\D/g, '');
 
   if (locale.languageCode === 'uz') {
-    // Uzbek: +998 90 123 45 67
+    // Uzbek local format: 90 242 20 54 (no country code)
     if (digits.startsWith('998')) {
-      const code = digits.slice(0, 3);
+      // Convert +998902422054 → 90 242 20 54
       const part1 = digits.slice(3, 5);
       const part2 = digits.slice(5, 8);
       const part3 = digits.slice(8, 10);
       const part4 = digits.slice(10, 12);
-      return `+${code} ${part1} ${part2} ${part3} ${part4}`.trim();
+      return `${part1} ${part2} ${part3} ${part4}`.trim();
     } else if (digits.length === 9) {
+      // Already local format: 902422054 → 90 242 20 54
       const part1 = digits.slice(0, 2);
       const part2 = digits.slice(2, 5);
       const part3 = digits.slice(5, 7);
       const part4 = digits.slice(7, 9);
-      return `+998 ${part1} ${part2} ${part3} ${part4}`.trim();
+      return `${part1} ${part2} ${part3} ${part4}`.trim();
     }
   } else {
-    // English UK: +44 7912 345678
+    // English UK local format: 07912 345678
     if (digits.startsWith('44')) {
-      const code = digits.slice(0, 2);
-      const part1 = digits.slice(2, 6);
-      const part2 = digits.slice(6);
-      return `+${code} ${part1} ${part2}`.trim();
+      // Convert +447912345678 → 07912 345678
+      const rest = digits.slice(2);
+      const part1 = rest.slice(0, 5);
+      const part2 = rest.slice(5);
+      return `0${part1} ${part2}`.trim();
     } else if (digits.startsWith('0') && digits.length >= 10) {
-      const part1 = digits.slice(1, 5);
+      // Already local format: 07912345678 → 07912 345678
+      const part1 = digits.slice(0, 5);
       const part2 = digits.slice(5);
-      return `+44 ${part1} ${part2}`.trim();
+      return `${part1} ${part2}`.trim();
     }
   }
 

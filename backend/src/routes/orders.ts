@@ -14,7 +14,8 @@ const router = Router();
 const createOrderSchema = z.object({
   shopId: z.string(),
   customerName: z.string().min(1),
-  customerPhone: z.string().regex(/^0[127]\d{8,9}$/),
+  // Accept both formats: 07912345678 OR +447912345678 (UK), 0901234567 OR +998901234567 (UZ)
+  customerPhone: z.string().regex(/^(0[127]\d{8,9}|\+44[127]\d{9}|\+998\d{9})$/, 'Invalid phone number format'),
   orderType: z.enum(['delivery', 'collection']),
   items: z.array(
     z.object({
@@ -27,6 +28,10 @@ const createOrderSchema = z.object({
     })
   ),
   total: z.number().min(0),
+  subtotal: z.number().min(0).optional(),
+  discount: z.number().min(0).optional(),
+  discountApplied: z.string().nullable().optional(),
+  deliveryFee: z.number().min(0).optional(),
   specialInstructions: z.string().nullable().optional(),
   address: z
     .object({

@@ -267,23 +267,75 @@ async def calculate_total_impl(
 
 
 def format_uk_phone(phone: str) -> str:
-    """Format UK phone number to backend format: 0XXXXXXXXXX (no spaces, no +44)"""
+    """
+    Format phone number to accepted backend formats (international format for storage).
+    Accepts: +447912345678, 07912345678, +998901234567, 0901234567
+    Returns: Normalized international format (+44... or +998...)
+    """
     import re
 
-    # Remove all non-digit characters and spaces
+    # Remove spaces but keep + sign
+    phone = phone.strip().replace(' ', '')
+
+    # If already in international format (+44 or +998), keep it
+    if phone.startswith('+44') or phone.startswith('+998'):
+        # Remove any non-digit except the leading +
+        cleaned = '+' + re.sub(r'\D', '', phone[1:])
+        return cleaned
+
+    # Remove all non-digit characters
     digits = re.sub(r'\D', '', phone)
 
-    # Remove +44 prefix if present and add leading 0
+    # Convert to international format if UK/UZ number
     if digits.startswith('44'):
-        digits = '0' + digits[2:]  # Replace 44 with 0
+        # Already has country code, add +
+        return '+' + digits
+    elif digits.startswith('998'):
+        # Already has country code, add +
+        return '+' + digits
+    elif digits.startswith('0') and len(digits) in [10, 11]:
+        # UK local format: convert to international
+        return '+44' + digits[1:]
+    elif digits.startswith('0') and len(digits) == 9:
+        # Possible UZ format missing country code - but ambiguous, keep as-is
+        return digits
+    else:
+        # Unknown format, return as-is
+        return digits
 
-    # Ensure we have a leading 0
-    if not digits.startswith('0'):
-        digits = '0' + digits
 
-    # Return digits only, no spaces or formatting
-    # Valid UK numbers: 07XXXXXXXXX (11 digits mobile) or 01/02XXXXXXXXX (10-11 digits landline)
-    return digits
+def format_phone_for_display(phone: str, language: str = "en") -> str:
+    """
+    Format phone number for display to users (local format).
+    UK: +447912345678 → 07912 345678
+    UZ: +998902422054 → 90 242 20 54
+    """
+    import re
+
+    # Remove all non-digit characters
+    digits = re.sub(r'\D', '', phone)
+
+    if language.lower().startswith('uz'):
+        # Uzbek local format: 90 242 20 54 (no country code, no leading 0)
+        if digits.startswith('998') and len(digits) >= 12:
+            # +998902422054 → 90 242 20 54
+            rest = digits[3:]  # Remove 998
+            return f"{rest[0:2]} {rest[2:5]} {rest[5:7]} {rest[7:9]}"
+        elif len(digits) == 9:
+            # Already local: 902422054 → 90 242 20 54
+            return f"{digits[0:2]} {digits[2:5]} {digits[5:7]} {digits[7:9]}"
+    else:
+        # UK local format: 07912 345678
+        if digits.startswith('44') and len(digits) >= 12:
+            # +447912345678 → 07912 345678
+            rest = digits[2:]  # Remove 44
+            return f"0{rest[0:4]} {rest[4:]}"
+        elif digits.startswith('0') and len(digits) >= 10:
+            # Already local: 07912345678 → 07912 345678
+            return f"{digits[0:5]} {digits[5:]}"
+
+    # Return as-is if can't format
+    return phone
 
 
 async def submit_order_impl(
@@ -323,6 +375,16 @@ async def submit_order_impl(
             "total": order_data.get("total", 0),
             "specialInstructions": order_data.get("special_instructions", "")
         }
+
+        # Add discount information if available
+        if order_data.get("subtotal") is not None:
+            payload["subtotal"] = order_data["subtotal"]
+        if order_data.get("discount") is not None:
+            payload["discount"] = order_data["discount"]
+        if order_data.get("discountApplied"):
+            payload["discountApplied"] = order_data["discountApplied"]
+        if order_data.get("deliveryFee") is not None:
+            payload["deliveryFee"] = order_data["deliveryFee"]
 
         # Validate required fields
         if not payload["customerName"]:

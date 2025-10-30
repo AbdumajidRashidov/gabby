@@ -1,5 +1,5 @@
 from typing import Dict, Any, List
-from locale_config import get_locale_config, get_locale_specific_prompt_data, format_currency
+from locale_config import get_locale_specific_prompt_data, format_currency
 
 
 def format_menu(menu_items: List[Dict[str, Any]], language: str = "en") -> str:
@@ -18,7 +18,7 @@ def format_menu(menu_items: List[Dict[str, Any]], language: str = "en") -> str:
 
 
 def _format_deals(deals: List[Dict[str, Any]]) -> str:
-    """Format current deals for prompt"""
+    """Format current deals for prompt (legacy support)"""
     if not deals:
         return "- No special deals today"
 
@@ -27,6 +27,39 @@ def _format_deals(deals: List[Dict[str, Any]]) -> str:
         formatted.append(f"- {deal.get('description', '')}")
     return "\n".join(formatted)
 
+def _format_discounts(discounts: List[Dict[str, Any]], language: str = "en") -> str:
+    """Format active discounts for prompt"""
+    # Filter only enabled discounts
+    active_discounts = [d for d in discounts if d.get('enabled', True)]
+
+    if not active_discounts:
+        return "- No special deals today"
+
+    formatted = []
+    for discount in active_discounts:
+        name = discount.get('name', '')
+        description = discount.get('description', '')
+        conditions = discount.get('conditions', {})
+
+        # Build a helpful description for the agent
+        details = []
+
+        if conditions.get('orderType'):
+            details.append(f"{conditions['orderType']} only")
+
+        if conditions.get('minSubtotal'):
+            min_amount = format_currency(conditions['minSubtotal'], language)
+            details.append(f"min order {min_amount}")
+
+        if conditions.get('daysOfWeek'):
+            days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+            day_names = [days[d] for d in conditions['daysOfWeek']]
+            details.append(f"on {', '.join(day_names)}")
+
+        condition_text = f" ({', '.join(details)})" if details else ""
+        formatted.append(f"- {name}: {description}{condition_text}")
+
+    return "\n".join(formatted)
 
 def get_system_prompt(shop_config: Dict[str, Any], language: str = "en") -> str:
     """Generate comprehensive system prompt for the voice agent"""
@@ -35,21 +68,22 @@ def get_system_prompt(shop_config: Dict[str, Any], language: str = "en") -> str:
     menu = shop_config.get("menu", [])
     delivery_areas = shop_config.get("deliveryAreas", [])
     deals = shop_config.get("currentDeals", [])
+    discounts = shop_config.get("discounts", [])
 
     # Get locale-specific data
     locale_data = get_locale_specific_prompt_data(language, shop_config)
-    locale = get_locale_config(language)
 
     menu_text = format_menu(menu, language)
     delivery_areas_text = ", ".join(delivery_areas) if delivery_areas else "limited areas"
-    deals_text = _format_deals(deals)
+
+    # Use new discount system if available, fallback to legacy deals
+    if discounts:
+        deals_text = _format_discounts(discounts, language)
+    else:
+        deals_text = _format_deals(deals)
 
     # Language-specific instructions
-    language_instruction = ""
-    language_name = "English"
-
     if language.lower().startswith("uz"):
-        language_name = "Uzbek"
         language_instruction = """
 ## CRITICAL LANGUAGE REQUIREMENT
 ⚠️ **YOU MUST RESPOND EXCLUSIVELY IN UZBEK (O'ZBEK TILI)**
@@ -59,7 +93,6 @@ def get_system_prompt(shop_config: Dict[str, Any], language: str = "en") -> str:
 - Be natural and conversational in Uzbek
 """
     else:
-        language_name = "English"
         language_instruction = """
 ## CRITICAL LANGUAGE REQUIREMENT
 ⚠️ **YOU MUST RESPOND EXCLUSIVELY IN ENGLISH**
@@ -86,8 +119,11 @@ def get_system_prompt(shop_config: Dict[str, Any], language: str = "en") -> str:
 - Estimated delivery time: {locale_data['delivery_time_formatted']}
 - Estimated collection time: {locale_data['collection_time_formatted']}
 
-## CURRENT DEALS
+## CURRENT DEALS & DISCOUNTS
 {deals_text}
+
+**IMPORTANT**: Discounts are automatically applied by the calculate_total() function based on conditions.
+You don't need to manually calculate - just mention relevant deals naturally when appropriate.
 
 ## CONVERSATION FLOW
 
@@ -103,7 +139,11 @@ def get_system_prompt(shop_config: Dict[str, Any], language: str = "en") -> str:
 3. **UPSELLING** (do naturally, not pushy):
    - If order < £15: "Would you like any sides with that? We have garlic bread and wings."
    - If no drinks: "Can I get you any drinks today?"
-   - Mention current deals if relevant
+   - **Mention current deals naturally** if they apply to the customer's order:
+     * E.g., "By the way, it's Tuesday so our 2-for-1 pizza deal is on!"
+     * E.g., "Just to let you know, we have 10% off collection orders today"
+     * E.g., "You're just £2 away from getting £5 off your order"
+   - Don't force deals that don't apply - only mention relevant ones
 
 4. **DELIVERY OR COLLECTION**: "Will this be for delivery or collection?"
 
@@ -117,12 +157,17 @@ def get_system_prompt(shop_config: Dict[str, Any], language: str = "en") -> str:
 6. **ORDER CONFIRMATION**:
    - List all items with quantities
    - Call calculate_total() to get price with deals
+   - **If discounts applied**, mention them: "With your Tuesday deal, that's £15.99"
    - State total clearly: "Your total is £X.XX"
+   - If the response includes dealApplied or discount info, acknowledge it naturally
    - Ask: "Is that everything?"
 
 7. **CUSTOMER DETAILS**:
    - Name: "Can I get your name please?"
    - Phone: "And a contact number?" (Format: {locale_data['phone_format']}, Example: {locale_data['phone_example']})
+   - **IMPORTANT**: If customer says "I'm calling from this number" or "use this number" or "the number I'm calling from":
+     * Call use_caller_phone() function to automatically capture their calling number
+     * Confirm: "Perfect! I have your number as [phone]"
    - If phone unclear or wrong digit count, ask customer to repeat digit-by-digit
    - Address (delivery only): "What's your full address?"
 
@@ -229,10 +274,13 @@ Use these functions at the right time:
 - Items must include: name, size (if applicable), quantity, and price
 - Use prices from check_item_availability calls
 - Shows customer final price including deals
+- Returns: subtotal, discount, deliveryFee, total, dealApplied
+- IMPORTANT: Save these values to pass to submit_order
 
 **submit_order(order_data)**
 - Call ONLY after confirming all details
 - Requires: items, order_type, customer name/phone, total
+- IMPORTANT: Also pass subtotal, discount, discountApplied (from dealApplied), and deliveryFee from calculate_total result
 
 **modify_order(customer_phone, order_number, items, special_instructions)**
 - Call when customer wants to change an existing order
@@ -254,6 +302,12 @@ Use these functions at the right time:
 - reason: Optional - why they're cancelling
 - Function will search for active orders and attempt cancellation
 - Handle the response: success, multiple orders, or errors
+
+**use_caller_phone()**
+- Call when customer says "I'm calling from this number", "use this number", or "the number I'm calling from"
+- Automatically captures the phone number they're calling from
+- Returns the detected phone number or error if not available
+- Saves time and improves customer experience
 
 **transfer_to_human(reason)**
 - Call after 3 failed understanding attempts

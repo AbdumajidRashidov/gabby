@@ -28,13 +28,14 @@ logger = structlog.get_logger()
 class PizzaOrderAgent(Agent):
     """Voice agent for taking pizza orders"""
 
-    def __init__(self, shop_config: dict, state_manager: OrderStateManager, language: str = "en"):
+    def __init__(self, shop_config: dict, state_manager: OrderStateManager, language: str = "en", caller_phone: str = None):
         self.shop_config = shop_config
         self.state_manager = state_manager
         self.language = language
+        self.caller_phone = caller_phone  # Phone number customer is calling from
         self.http_session = None  # Will be created when needed
 
-        logger.info("initializing_agent", language=language, shop_name=shop_config.get("name"))
+        logger.info("initializing_agent", language=language, shop_name=shop_config.get("name"), caller_phone=caller_phone)
 
         # Create language-specific providers
         stt_provider = create_stt_provider(language)
@@ -276,6 +277,33 @@ class PizzaOrderAgent(Agent):
         return result, message
 
     @function_tool()
+    async def use_caller_phone(
+        self,
+        _context: RunContext,
+    ) -> str:
+        """Use the phone number the customer is calling from as their contact number.
+
+        Call this when customer says "I'm calling from this number" or "use this number".
+
+        Returns:
+            The caller's phone number if available, or error message if not detected.
+        """
+        if self.caller_phone:
+            logger.info("using_caller_phone", phone=self.caller_phone)
+            # Import the display formatter
+            import sys
+            import os
+            sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+            from tools import format_phone_for_display
+
+            # Display in local format for user
+            display_phone = format_phone_for_display(self.caller_phone, self.language)
+            return f"Perfect! I have your number as {display_phone}."
+        else:
+            logger.warning("caller_phone_not_available")
+            return "I'm sorry, I couldn't detect the number you're calling from. Could you please tell me your phone number?"
+
+    @function_tool()
     async def transfer_to_human(
         self,
         _context: RunContext,
@@ -312,12 +340,20 @@ async def entrypoint(ctx: JobContext):
     metadata = ctx.room.metadata
     shop_id = metadata.get("shopId") if metadata else None
     call_sid = metadata.get("callSid") if metadata else ctx.room.name
+    caller_phone = metadata.get("customerPhone") if metadata else None
+
+    # If no caller_phone (console mode), use TEST_CUSTOMER_PHONE for testing
+    if not caller_phone:
+        caller_phone = os.getenv("TEST_CUSTOMER_PHONE")
+        if caller_phone:
+            logger.info("using_test_customer_phone", phone=caller_phone)
 
     logger.info(
         "agent_started",
         room=ctx.room.name,
         shop_id=shop_id,
-        call_sid=call_sid
+        call_sid=call_sid,
+        caller_phone=caller_phone
     )
 
     # Fetch shop configuration from backend
@@ -404,7 +440,8 @@ async def entrypoint(ctx: JobContext):
         pizza_agent = PizzaOrderAgent(
             shop_config=shop_config,
             state_manager=state_manager,
-            language=language
+            language=language,
+            caller_phone=caller_phone
         )
 
         await agent_session.start(
