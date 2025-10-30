@@ -54,3 +54,5 @@ agent/venv
 backend/venv
 agent/.venv
 backend/.venv
+gabby-demo.mov
+*.mov
