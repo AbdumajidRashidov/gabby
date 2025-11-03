@@ -1,23 +1,7 @@
-import twilio from 'twilio';
 import Order from '../models/Order';
 import Shop from '../models/Shop';
 import logger from '../utils/logger';
-
-// Lazy initialization to ensure env vars are loaded
-let twilioClient: ReturnType<typeof twilio> | null = null;
-
-function getTwilioClient() {
-  if (!twilioClient) {
-    if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN) {
-      throw new Error('Twilio credentials not configured. Please set TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN in .env');
-    }
-    twilioClient = twilio(
-      process.env.TWILIO_ACCOUNT_SID,
-      process.env.TWILIO_AUTH_TOKEN
-    );
-  }
-  return twilioClient;
-}
+import { getTelnyxSMSProvider } from '../providers/telnyx';
 
 export class SMSService {
   /**
@@ -46,16 +30,22 @@ export class SMSService {
         2
       )}. Estimated ${orderType} time: ${estimatedTime}`;
 
-      await getTwilioClient().messages.create({
-        body: message,
+      const smsProvider = getTelnyxSMSProvider();
+      const result = await smsProvider.sendSMS({
         from: shop.phone,
         to: order.customerPhone,
+        text: message,
       });
 
-      logger.info('Order confirmation SMS sent', {
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to send SMS');
+      }
+
+      logger.info('Order confirmation SMS sent via Telnyx', {
         orderId,
         orderNumber: order.orderNumber,
         to: order.customerPhone,
+        messageId: result.messageId,
       });
     } catch (error: any) {
       logger.error('Failed to send order confirmation SMS', { orderId, error: error.message });
@@ -99,18 +89,22 @@ export class SMSService {
         2
       )}`;
 
-      if (shop.ownerMobile && process.env.TWILIO_PHONE_NUMBER) {
-        await getTwilioClient().messages.create({
-          body: message,
-          from: process.env.TWILIO_PHONE_NUMBER,
+      if (shop.ownerMobile && process.env.TELNYX_PHONE_NUMBER) {
+        const smsProvider = getTelnyxSMSProvider();
+        const result = await smsProvider.sendSMS({
+          from: process.env.TELNYX_PHONE_NUMBER,
           to: shop.ownerMobile,
+          text: message,
         });
 
-        logger.info('Shop notification SMS sent', {
-          orderId,
-          orderNumber: order.orderNumber,
-          to: shop.ownerMobile,
-        });
+        if (result.success) {
+          logger.info('Shop notification SMS sent via Telnyx', {
+            orderId,
+            orderNumber: order.orderNumber,
+            to: shop.ownerMobile,
+            messageId: result.messageId,
+          });
+        }
       }
     } catch (error) {
       // Don't throw - shop notification is not critical
@@ -155,17 +149,23 @@ export class SMSService {
           return;
       }
 
-      await getTwilioClient().messages.create({
-        body: message,
+      const smsProvider = getTelnyxSMSProvider();
+      const result = await smsProvider.sendSMS({
         from: shop.phone,
         to: order.customerPhone,
+        text: message,
       });
 
-      logger.info('Status update SMS sent', {
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to send SMS');
+      }
+
+      logger.info('Status update SMS sent via Telnyx', {
         orderId,
         orderNumber: order.orderNumber,
         status,
         to: order.customerPhone,
+        messageId: result.messageId,
       });
     } catch (error) {
       logger.error('Failed to send status update SMS', { orderId, status, error });
@@ -192,16 +192,22 @@ export class SMSService {
 
       message += ` Please call ${shop.phone} for more information.`;
 
-      await getTwilioClient().messages.create({
-        body: message,
+      const smsProvider = getTelnyxSMSProvider();
+      const result = await smsProvider.sendSMS({
         from: shop.phone,
         to: order.customerPhone,
+        text: message,
       });
 
-      logger.info('Cancellation SMS sent', {
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to send SMS');
+      }
+
+      logger.info('Cancellation SMS sent via Telnyx', {
         orderId,
         orderNumber: order.orderNumber,
         to: order.customerPhone,
+        messageId: result.messageId,
       });
     } catch (error) {
       logger.error('Failed to send cancellation SMS', { orderId, error });
