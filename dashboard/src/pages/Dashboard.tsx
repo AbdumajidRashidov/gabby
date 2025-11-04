@@ -3,8 +3,10 @@ import { Card } from '@/components/ui/Card';
 import { formatCurrency, formatOrderNumber } from '@/utils/formatters';
 import { ShoppingBag, DollarSign, TrendingUp, Clock } from 'lucide-react';
 import { PageError, EmptyState } from '@/components/ui/ErrorState';
+import { useTranslation } from '@/hooks/useTranslation';
 
 export function Dashboard() {
+  const { t } = useTranslation();
   const { data: ordersData, isLoading, error, refetch } = useOrders({ limit: 100 });
 
   const orders = ordersData?.orders || [];
@@ -42,8 +44,8 @@ export function Dashboard() {
   return (
     <div className="p-8 space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-        <p className="text-gray-600 mt-1">Overview of today's performance</p>
+        <h1 className="text-3xl font-bold text-gray-900">{t('dashboard.title')}</h1>
+        <p className="text-gray-600 mt-1">{t('dashboard.welcome')}</p>
       </div>
 
       {/* Stats Grid */}
@@ -51,7 +53,7 @@ export function Dashboard() {
         <Card>
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-600">Today's Orders</p>
+              <p className="text-sm text-gray-600">{t('dashboard.todayOrders')}</p>
               <p className="text-3xl font-bold mt-2">{todayOrders.length}</p>
             </div>
             <div className="p-3 bg-blue-100 rounded-lg">
@@ -63,7 +65,7 @@ export function Dashboard() {
         <Card>
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-600">Today's Revenue</p>
+              <p className="text-sm text-gray-600">{t('dashboard.revenue')}</p>
               <p className="text-3xl font-bold mt-2">{formatCurrency(todayRevenue)}</p>
             </div>
             <div className="p-3 bg-green-100 rounded-lg">
@@ -75,7 +77,7 @@ export function Dashboard() {
         <Card>
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-600">Average Order</p>
+              <p className="text-sm text-gray-600">{t('dashboard.avgOrderValue')}</p>
               <p className="text-3xl font-bold mt-2">{formatCurrency(avgOrderValue)}</p>
             </div>
             <div className="p-3 bg-purple-100 rounded-lg">
@@ -87,7 +89,7 @@ export function Dashboard() {
         <Card>
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-600">Pending Orders</p>
+              <p className="text-sm text-gray-600">{t('orderStatus.pending')}</p>
               <p className="text-3xl font-bold mt-2 text-yellow-600">{pendingOrders.length}</p>
             </div>
             <div className="p-3 bg-yellow-100 rounded-lg">
@@ -98,12 +100,12 @@ export function Dashboard() {
       </div>
 
       {/* Recent Orders */}
-      <Card title="Recent Orders" subtitle={`${todayOrders.length} orders today`}>
+      <Card title={t('dashboard.recentOrders')} subtitle={`${todayOrders.length} ${t('orders.title').toLowerCase()}`}>
         {todayOrders.length === 0 ? (
           <EmptyState
             icon={<ShoppingBag className="w-16 h-16 text-gray-400" />}
-            title="No Orders Yet"
-            message="No orders have been received today. Orders will appear here as they come in."
+            title={t('dashboard.noOrders')}
+            message={t('orders.noOrders')}
           />
         ) : (
           <div className="space-y-3">
@@ -120,14 +122,14 @@ export function Dashboard() {
                       order.status === 'delivered' ? 'bg-green-100 text-green-800' :
                       'bg-blue-100 text-blue-800'
                     }`}>
-                      {order.status}
+                      {t(`orderStatus.${order.status}`)}
                     </span>
                   </div>
                   <div className="text-sm text-gray-600 mt-1">{order.customerName}</div>
                 </div>
                 <div className="text-right">
                   <div className="font-semibold text-lg">{formatCurrency(order.total)}</div>
-                  <div className="text-xs text-gray-500">{order.orderType}</div>
+                  <div className="text-xs text-gray-500">{t(`orders.${order.orderType}`)}</div>
                 </div>
               </div>
             ))}

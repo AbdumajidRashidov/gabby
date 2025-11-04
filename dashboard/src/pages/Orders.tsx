@@ -5,8 +5,10 @@ import { ShoppingBag, Wifi, WifiOff } from 'lucide-react';
 import KanbanBoard from '@/components/KanbanBoard';
 import { OrderStatus } from '@/types';
 import { PageError, EmptyState } from '@/components/ui/ErrorState';
+import { useTranslation } from '@/hooks/useTranslation';
 
 export function Orders() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { data: ordersData, isLoading, error, refetch } = useOrders();
   const updateStatus = useUpdateOrderStatus();
@@ -51,19 +53,19 @@ export function Orders() {
     <div className="p-8 space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Orders</h1>
-          <p className="text-gray-600 mt-1">{orders.length} orders (page {ordersData?.pagination.currentPage || 1})</p>
+          <h1 className="text-3xl font-bold text-gray-900">{t('orders.title')}</h1>
+          <p className="text-gray-600 mt-1">{orders.length} {t('orders.title').toLowerCase()}</p>
         </div>
         <div className="flex items-center gap-2">
           {isConnected ? (
             <>
               <Wifi className="w-5 h-5 text-green-500" />
-              <span className="text-sm text-green-600 font-medium">Live updates active</span>
+              <span className="text-sm text-green-600 font-medium">{t('actions.refresh')}</span>
             </>
           ) : (
             <>
               <WifiOff className="w-5 h-5 text-gray-400" />
-              <span className="text-sm text-gray-500">Connecting...</span>
+              <span className="text-sm text-gray-500">{t('actions.loading')}</span>
             </>
           )}
         </div>
@@ -72,8 +74,8 @@ export function Orders() {
       {orders.length === 0 ? (
         <EmptyState
           icon={<ShoppingBag className="w-16 h-16 text-gray-400" />}
-          title="No Orders Yet"
-          message="Orders will appear here when customers place them. You'll receive real-time notifications for new orders."
+          title={t('orders.noOrders')}
+          message={t('dashboard.noOrders')}
         />
       ) : (
         <KanbanBoard

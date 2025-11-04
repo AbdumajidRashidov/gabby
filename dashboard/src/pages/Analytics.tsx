@@ -5,10 +5,12 @@ import { useOrders } from '@/hooks/useOrders';
 import { formatCurrency } from '@/utils/formatters';
 import { BarChart3, TrendingUp, Pizza, Clock, Calendar } from 'lucide-react';
 import { format, subDays, startOfDay } from 'date-fns';
+import { useTranslation } from '@/hooks/useTranslation';
 
 type TimeRange = '7days' | '30days' | '90days';
 
 export function Analytics() {
+  const { t } = useTranslation();
   const { data: ordersData, isLoading } = useOrders({ limit: 1000 }); // Get more for analytics
   const [timeRange, setTimeRange] = useState<TimeRange>('30days');
 
@@ -88,8 +90,8 @@ export function Analytics() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Analytics</h1>
-          <p className="text-gray-600 mt-1">Track your performance and insights</p>
+          <h1 className="text-3xl font-bold text-gray-900">{t('analytics.title')}</h1>
+          <p className="text-gray-600 mt-1">{t('analytics.subtitle')}</p>
         </div>
 
         <div className="flex space-x-2">
@@ -98,21 +100,21 @@ export function Analytics() {
             size="sm"
             onClick={() => setTimeRange('7days')}
           >
-            7 Days
+            {t('analytics.7days')}
           </Button>
           <Button
             variant={timeRange === '30days' ? 'primary' : 'secondary'}
             size="sm"
             onClick={() => setTimeRange('30days')}
           >
-            30 Days
+            {t('analytics.30days')}
           </Button>
           <Button
             variant={timeRange === '90days' ? 'primary' : 'secondary'}
             size="sm"
             onClick={() => setTimeRange('90days')}
           >
-            90 Days
+            {t('analytics.90days')}
           </Button>
         </div>
       </div>
@@ -122,7 +124,7 @@ export function Analytics() {
         <Card>
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-600">Total Revenue</p>
+              <p className="text-sm text-gray-600">{t('analytics.totalRevenue')}</p>
               <p className="text-3xl font-bold mt-2 text-green-600">
                 {formatCurrency(totalRevenue)}
               </p>
@@ -136,7 +138,7 @@ export function Analytics() {
         <Card>
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-600">Total Orders</p>
+              <p className="text-sm text-gray-600">{t('analytics.totalOrders')}</p>
               <p className="text-3xl font-bold mt-2">{totalOrders}</p>
             </div>
             <div className="p-3 bg-blue-100 rounded-lg">
@@ -148,7 +150,7 @@ export function Analytics() {
         <Card>
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-600">Avg Order Value</p>
+              <p className="text-sm text-gray-600">{t('analytics.avgOrderValue')}</p>
               <p className="text-3xl font-bold mt-2">{formatCurrency(avgOrderValue)}</p>
             </div>
             <div className="p-3 bg-purple-100 rounded-lg">
@@ -160,7 +162,7 @@ export function Analytics() {
         <Card>
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-600">Delivery Rate</p>
+              <p className="text-sm text-gray-600">{t('analytics.deliveryRate')}</p>
               <p className="text-3xl font-bold mt-2">
                 {totalOrders > 0 ? Math.round((deliveryOrders / totalOrders) * 100) : 0}%
               </p>
@@ -173,7 +175,7 @@ export function Analytics() {
       </div>
 
       {/* Revenue Chart */}
-      <Card title="Revenue Trend" subtitle={`Last ${revenueChart.length} days`}>
+      <Card title={t('analytics.revenueTrend')} subtitle={t('analytics.lastDays', { count: revenueChart.length })}>
         <div className="h-64 flex items-end space-x-2 px-4">
           {revenueChart.map(([day, revenue]) => (
             <div key={day} className="flex-1 flex flex-col items-center justify-end space-y-2 h-full">
@@ -194,11 +196,11 @@ export function Analytics() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Popular Items */}
-        <Card title="Popular Items" subtitle="Top selling items">
+        <Card title={t('analytics.popularItems')} subtitle={t('analytics.topSelling')}>
           {popularItems.length === 0 ? (
             <div className="text-center py-12 text-gray-500">
               <Pizza className="w-12 h-12 mx-auto mb-4 opacity-50" />
-              <p>No data available</p>
+              <p>{t('analytics.noData')}</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -230,11 +232,11 @@ export function Analytics() {
         </Card>
 
         {/* Peak Hours */}
-        <Card title="Peak Hours" subtitle="Busiest times">
+        <Card title={t('analytics.peakHours')} subtitle={t('analytics.busiestTimes')}>
           {peakHours.length === 0 ? (
             <div className="text-center py-12 text-gray-500">
               <Clock className="w-12 h-12 mx-auto mb-4 opacity-50" />
-              <p>No data available</p>
+              <p>{t('analytics.noData')}</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -254,7 +256,7 @@ export function Analytics() {
                       />
                     </div>
                     <span className="text-sm font-semibold text-gray-700 w-20 text-right">
-                      {item.count} orders
+                      {item.count} {t('analytics.orders')}
                     </span>
                   </div>
                 </div>
@@ -264,11 +266,11 @@ export function Analytics() {
         </Card>
 
         {/* Order Type Distribution */}
-        <Card title="Order Types" subtitle="Delivery vs Collection">
+        <Card title={t('analytics.orderTypes')} subtitle={t('analytics.deliveryVsCollection')}>
           <div className="space-y-4">
             <div>
               <div className="flex justify-between mb-2">
-                <span className="text-gray-700">Delivery</span>
+                <span className="text-gray-700">{t('orders.delivery')}</span>
                 <span className="font-semibold">
                   {deliveryOrders} ({totalOrders > 0 ? Math.round((deliveryOrders / totalOrders) * 100) : 0}%)
                 </span>
@@ -285,7 +287,7 @@ export function Analytics() {
 
             <div>
               <div className="flex justify-between mb-2">
-                <span className="text-gray-700">Collection</span>
+                <span className="text-gray-700">{t('orders.collection')}</span>
                 <span className="font-semibold">
                   {collectionOrders} ({totalOrders > 0 ? Math.round((collectionOrders / totalOrders) * 100) : 0}%)
                 </span>
@@ -303,26 +305,26 @@ export function Analytics() {
         </Card>
 
         {/* Summary Stats */}
-        <Card title="Summary" subtitle={`Last ${days} days`}>
+        <Card title={t('analytics.summary')} subtitle={t('analytics.lastDays', { count: days })}>
           <div className="space-y-3">
             <div className="flex justify-between py-2 border-b border-gray-200">
-              <span className="text-gray-600">Total Orders:</span>
+              <span className="text-gray-600">{t('analytics.totalOrders')}:</span>
               <span className="font-semibold">{totalOrders}</span>
             </div>
             <div className="flex justify-between py-2 border-b border-gray-200">
-              <span className="text-gray-600">Total Revenue:</span>
+              <span className="text-gray-600">{t('analytics.totalRevenue')}:</span>
               <span className="font-semibold">{formatCurrency(totalRevenue)}</span>
             </div>
             <div className="flex justify-between py-2 border-b border-gray-200">
-              <span className="text-gray-600">Average Order:</span>
+              <span className="text-gray-600">{t('analytics.avgOrderValue')}:</span>
               <span className="font-semibold">{formatCurrency(avgOrderValue)}</span>
             </div>
             <div className="flex justify-between py-2 border-b border-gray-200">
-              <span className="text-gray-600">Delivery Orders:</span>
+              <span className="text-gray-600">{t('analytics.deliveryOrders')}:</span>
               <span className="font-semibold">{deliveryOrders}</span>
             </div>
             <div className="flex justify-between py-2">
-              <span className="text-gray-600">Collection Orders:</span>
+              <span className="text-gray-600">{t('analytics.collectionOrders')}:</span>
               <span className="font-semibold">{collectionOrders}</span>
             </div>
           </div>
@@ -334,8 +336,8 @@ export function Analytics() {
         <Card>
           <div className="text-center py-12 text-gray-500">
             <BarChart3 className="w-16 h-16 mx-auto mb-4 opacity-50" />
-            <p className="text-lg">No data available for the selected period</p>
-            <p className="text-sm mt-2">Orders will appear here once you start receiving them</p>
+            <p className="text-lg">{t('analytics.noDataPeriod')}</p>
+            <p className="text-sm mt-2">{t('analytics.ordersWillAppear')}</p>
           </div>
         </Card>
       )}

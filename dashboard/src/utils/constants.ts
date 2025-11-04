@@ -20,6 +20,16 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   cancelled: 'Cancelled',
 };
 
+export const ORDER_STATUS_LABELS_UZ: Record<OrderStatus, string> = {
+  pending: 'Kutilmoqda',
+  confirmed: 'Tasdiqlangan',
+  preparing: 'Tayyorlanmoqda',
+  ready: 'Tayyor',
+  out_for_delivery: 'Yo\'lda',
+  delivered: 'Yetkazib berilgan',
+  cancelled: 'Bekor qilingan',
+};
+
 export const ORDER_STATUS_COLORS: Record<OrderStatus, string> = {
   pending: 'bg-yellow-100 text-yellow-800',
   confirmed: 'bg-blue-100 text-blue-800',
@@ -35,6 +45,13 @@ export const MENU_CATEGORIES = [
   { value: 'sides', label: 'Sides' },
   { value: 'drinks', label: 'Drinks' },
   { value: 'desserts', label: 'Desserts' },
+];
+
+export const MENU_CATEGORIES_UZ = [
+  { value: 'pizza', label: 'Pitsalar' },
+  { value: 'sides', label: 'Garnirlar' },
+  { value: 'drinks', label: 'Ichimliklar' },
+  { value: 'desserts', label: 'Dessertlar' },
 ];
 
 export const DAYS_OF_WEEK = [

@@ -76,7 +76,8 @@ class PizzaOrderAgent(Agent):
             {"postcode": postcode},
             self.shop_config,
             self.state_manager,
-            session
+            session,
+            language=self.language
         )
 
         # Return the result for the LLM to use
@@ -104,7 +105,8 @@ class PizzaOrderAgent(Agent):
             {"item_name": item_name, "size": size},
             self.shop_config,
             self.state_manager,
-            session
+            session,
+            language=self.language
         )
 
         message = result.get("message", "")
@@ -126,7 +128,8 @@ class PizzaOrderAgent(Agent):
             {"items": items},
             self.shop_config,
             self.state_manager,
-            session
+            session,
+            language=self.language
         )
 
         total = result.get("total", 0)
@@ -183,7 +186,8 @@ class PizzaOrderAgent(Agent):
             {"order_data": order_data},
             self.shop_config,
             self.state_manager,
-            session
+            session,
+            self.language  # Pass language for validation messages
         )
 
         message = result.get("message", "")
@@ -240,7 +244,8 @@ class PizzaOrderAgent(Agent):
             },
             self.shop_config,
             self.state_manager,
-            session
+            session,
+            language=self.language
         )
 
         message = result.get("message", "")
@@ -270,7 +275,8 @@ class PizzaOrderAgent(Agent):
             },
             self.shop_config,
             self.state_manager,
-            session
+            session,
+            language=self.language
         )
 
         message = result.get("message", "")
@@ -319,7 +325,8 @@ class PizzaOrderAgent(Agent):
             {"reason": reason},
             self.shop_config,
             self.state_manager,
-            session
+            session,
+            language=self.language
         )
 
         message = result.get("message", "Let me transfer you to one of our team members.")

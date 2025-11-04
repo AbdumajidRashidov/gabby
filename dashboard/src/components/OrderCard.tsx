@@ -5,6 +5,7 @@ import { Clock, MapPin, Package, Phone, User } from 'lucide-react';
 import { Order } from '../types';
 import { formatCurrency, formatPhone } from '../utils/formatters';
 import { useShopLanguage } from '../hooks/useShopLanguage';
+import { useTranslation } from '@/hooks/useTranslation';
 
 interface OrderCardProps {
   order: Order;
@@ -15,6 +16,7 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
   // Disable dragging for cancelled orders
   const isCancelled = order.status === 'cancelled';
   const language = useShopLanguage();
+  const { t } = useTranslation();
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging: isSortableDragging } = useSortable({
     id: order._id,
@@ -58,7 +60,7 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
           <span className="text-xs text-gray-500">{formatTime(order.createdAt)}</span>
         </div>
         <span className={`px-2 py-1 rounded-full text-xs font-medium ${getOrderTypeColor(order.orderType)}`}>
-          {order.orderType === 'delivery' ? 'Delivery' : 'Collection'}
+          {order.orderType === 'delivery' ? t('orders.delivery') : t('orders.collection')}
         </span>
       </div>
 
@@ -89,7 +91,7 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
       <div className="mb-3 pb-3 border-b border-gray-200">
         <div className="flex items-center gap-2 text-xs text-gray-500 mb-2">
           <Package className="w-3 h-3" />
-          <span>{order.items.length} item(s)</span>
+          <span>{t('orders.itemCount', { count: order.items.length })}</span>
         </div>
         <div className="space-y-1">
           {order.items.slice(0, 3).map((item, index) => (
@@ -104,7 +106,7 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
             </div>
           ))}
           {order.items.length > 3 && (
-            <div className="text-xs text-gray-500 italic">+{order.items.length - 3} more...</div>
+            <div className="text-xs text-gray-500 italic">{t('orders.more', { count: order.items.length - 3 })}</div>
           )}
         </div>
       </div>
@@ -117,7 +119,7 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
           {/* Show subtotal if available */}
           {(order.subtotal !== undefined && order.subtotal !== null) && (
             <div className="flex items-center justify-between text-sm text-gray-600">
-              <span>Subtotal</span>
+              <span>{t('orders.subtotal')}</span>
               <span>{formatCurrency(order.subtotal, language)}</span>
             </div>
           )}
@@ -126,7 +128,7 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
           {order.discount && order.discount > 0 && (
             <div className="flex items-center justify-between text-sm text-green-600">
               <span className="flex items-center gap-1">
-                Discount
+                {t('orders.discount')}
                 {order.discountApplied && (
                   <span className="text-xs text-gray-500">({order.discountApplied})</span>
                 )}
@@ -138,7 +140,7 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
           {/* Show delivery fee if it exists and is greater than 0 */}
           {order.orderType === 'delivery' && order.deliveryFee !== undefined && order.deliveryFee !== null && order.deliveryFee > 0 && (
             <div className="flex items-center justify-between text-sm text-gray-600">
-              <span>Delivery Fee</span>
+              <span>{t('orders.deliveryFee')}</span>
               <span>{formatCurrency(order.deliveryFee, language)}</span>
             </div>
           )}
@@ -148,7 +150,7 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, isDragging }) => {
       {/* Footer */}
       <div className="flex items-center justify-between">
         <div>
-          <div className="text-xs text-gray-500 mb-1">Total</div>
+          <div className="text-xs text-gray-500 mb-1">{t('orders.total')}</div>
           <div className="text-lg font-bold text-gray-900">{formatCurrency(order.total, language)}</div>
         </div>
         {order.estimatedTime && (

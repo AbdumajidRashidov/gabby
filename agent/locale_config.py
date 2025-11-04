@@ -231,29 +231,35 @@ def get_locale_specific_prompt_data(language: str, shop_config: Dict[str, Any]) 
     collection_time = settings.get("estimatedCollectionTime", 20)
 
     if locale.language_code == "uz":
-        return {
-            "currency_symbol": locale.currency_symbol,
-            "min_delivery_formatted": format_currency(min_delivery, language),
-            "delivery_fee_formatted": format_currency(delivery_fee, language),
-            "delivery_time_formatted": get_time_format(delivery_time, language),
-            "collection_time_formatted": get_time_format(collection_time, language),
-            "phone_format": locale.phone_format,
-            "phone_example": locale.phone_example,
-            "country": locale.country_name,
-            "delivery_context": locale.delivery_context,
-        }
+        terminology_guide = f"""- Telefon raqam formati: {locale.phone_format}
+- Misol: {locale.phone_example}
+- Telefon raqam 12 raqamdan iborat (+998XXXXXXXXX)
+- "pilyus", "plyus" yoki "plus" deganda + belgisini tushunish kerak
+- Narxlar so'mda: "50 000 so'm"
+- "olib ketish" yoki "yetkazib berish" deb so'rang
+- Agar buyurtmachi "pilyus to'qqiz to'qqiz sakkiz..." desa, bu telefon raqam (+998...)
+- Telefon raqam noto'g'ri bo'lsa, buyurtmachidan raqamlarni birin-birin aytishni so'rang"""
     else:
-        return {
-            "currency_symbol": locale.currency_symbol,
-            "min_delivery_formatted": format_currency(min_delivery, language),
-            "delivery_fee_formatted": format_currency(delivery_fee, language),
-            "delivery_time_formatted": get_time_format(delivery_time, language),
-            "collection_time_formatted": get_time_format(collection_time, language),
-            "phone_format": locale.phone_format,
-            "phone_example": locale.phone_example,
-            "country": locale.country_name,
-            "delivery_context": locale.delivery_context,
-        }
+        terminology_guide = f"""- Say "collection" NOT "pickup"
+- Say "postcode" NOT "zip code"
+- Prices in pounds: "£12.50"
+- Phone format: {locale.phone_format}
+- Example: {locale.phone_example}
+- UK mobile: 11 digits starting with 07
+- UK landline: 10-11 digits starting with 01/02"""
+
+    return {
+        "currency_symbol": locale.currency_symbol,
+        "min_delivery_formatted": format_currency(min_delivery, language),
+        "delivery_fee_formatted": format_currency(delivery_fee, language),
+        "delivery_time_formatted": get_time_format(delivery_time, language),
+        "collection_time_formatted": get_time_format(collection_time, language),
+        "phone_format": locale.phone_format,
+        "phone_example": locale.phone_example,
+        "country": locale.country_name,
+        "delivery_context": locale.delivery_context,
+        "terminology_guide": terminology_guide,
+    }
 
 
 # Example usage and testing

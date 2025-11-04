@@ -12,6 +12,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Order, OrderStatus } from '../types';
 import KanbanColumn from './KanbanColumn';
 import OrderCard from './OrderCard';
+import { useTranslation } from '@/hooks/useTranslation';
 
 interface KanbanBoardProps {
   orders: Order[];
@@ -19,16 +20,17 @@ interface KanbanBoardProps {
   isUpdating?: boolean;
 }
 
-const COLUMNS: { id: OrderStatus; title: string; color: string }[] = [
-  { id: 'pending', title: 'Pending', color: 'bg-yellow-50 border-yellow-200' },
-  { id: 'confirmed', title: 'Confirmed', color: 'bg-blue-50 border-blue-200' },
-  { id: 'preparing', title: 'Preparing', color: 'bg-purple-50 border-purple-200' },
-  { id: 'ready', title: 'Ready', color: 'bg-green-50 border-green-200' },
-  { id: 'delivered', title: 'Delivered', color: 'bg-gray-50 border-gray-200' },
-  { id: 'cancelled', title: 'Cancelled', color: 'bg-red-50 border-red-200' },
+const COLUMNS: { id: OrderStatus; color: string }[] = [
+  { id: 'pending', color: 'bg-yellow-50 border-yellow-200' },
+  { id: 'confirmed', color: 'bg-blue-50 border-blue-200' },
+  { id: 'preparing', color: 'bg-purple-50 border-purple-200' },
+  { id: 'ready', color: 'bg-green-50 border-green-200' },
+  { id: 'delivered', color: 'bg-gray-50 border-gray-200' },
+  { id: 'cancelled', color: 'bg-red-50 border-red-200' },
 ];
 
 const KanbanBoard: React.FC<KanbanBoardProps> = ({ orders, onStatusChange, isUpdating }) => {
+  const { t } = useTranslation();
   const [activeOrder, setActiveOrder] = React.useState<Order | null>(null);
   const [optimisticOrders, setOptimisticOrders] = React.useState<Order[]>([]);
 
@@ -129,7 +131,7 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({ orders, onStatusChange, isUpd
             >
               <KanbanColumn
                 id={column.id}
-                title={column.title}
+                title={t(`orderStatus.${column.id}`)}
                 color={column.color}
                 orders={columnOrders}
                 isUpdating={isUpdating}

@@ -7,11 +7,133 @@ from config import config
 logger = structlog.get_logger()
 
 
+# Language-specific message helpers
+def _get_message(key: str, language: str = "en", **kwargs) -> str:
+    """Get language-specific message"""
+    messages = {
+        "en": {
+            "postcode_error": "Sorry, I'm having trouble processing your postcode right now. Would you like to collect instead?",
+            "postcode_validation_error": "Sorry, I couldn't check that postcode right now. Would you like to collect instead?",
+            "size_required": "What size {item_name} would you like? We have {sizes}.",
+            "item_available": "Great! {size} {item_name} is £{price:.2f}.",
+            "item_available_no_size": "Great! {item_name} is £{price:.2f}.",
+            "size_not_available": "Sorry, we don't have {size} {item_name}. We have {sizes}.",
+            "item_not_found": "Sorry, I couldn't find {item_name} on our menu. Would you like me to tell you what we have?",
+            "item_check_error": "Sorry, I'm having trouble checking that item. Could you try again?",
+            "price_lookup_error": "I need to check the prices first. Let me look up each item for you.",
+            "price_not_found_error": "I need to verify the price for {item_name}. Let me check that for you.",
+            "total_error": "I'm having trouble calculating the total. Let me check those items again.",
+            "order_empty": "Your order is empty. What would you like to order?",
+            "name_required": "I need your name to complete the order. What's your name?",
+            "phone_required": "I need your phone number to complete the order. What's your phone number?",
+            "phone_validation_uk": "I have {count} digits for your phone number, but UK numbers should be 10 or 11 digits. Could you please repeat your phone number?",
+            "phone_validation_uz": "Telefon raqamingiz {count} raqamdan iborat, lekin O'zbekiston raqami +998 bilan boshlanib, jami 12 raqamdan iborat bo'lishi kerak. Masalan: +998 90 123 45 67. Iltimos, telefon raqamingizni qayta aytib bering.",
+            "postcode_required": "I need your postcode for delivery. What's your postcode?",
+            "phone_format_error": "There seems to be an issue with the phone number format. The number I have is {phone}. Could you please confirm your phone number again?",
+            "order_submit_error": "Sorry, there was a problem placing your order. Let me transfer you to someone who can help.",
+            "order_submit_generic_error": "Sorry, I couldn't complete your order. Let me get someone to help you.",
+            "order_success": "Order #{order_number} confirmed!",
+            "modify_system_error": "Sorry, I'm having trouble accessing the system right now. Let me transfer you to someone who can help.",
+            "modify_search_error": "I'm having trouble finding your order. Let me transfer you to someone who can help.",
+            "modify_no_orders": "I couldn't find any recent orders for this phone number. Could you check the number is correct?",
+            "modify_no_modifiable": "I found your previous orders, but they can't be modified anymore. Is there anything else I can help you with?",
+            "modify_order_not_found": "I couldn't find order #{order_number}. Your modifiable orders are: {orders}.",
+            "modify_current_order": "I found order #{order_number} with {items}. What would you like to add or remove?",
+            "modify_too_late": "Order #{order_number} is already {status}, so I can't change the items anymore. I can update special instructions or you can cancel and place a new order. What would you prefer?",
+            "modify_price_error": "I couldn't find the price for {item_name}. Let me transfer you to someone who can help.",
+            "modify_no_changes": "I didn't receive any changes to make. What would you like to modify?",
+            "modify_success": "I've updated order #{order_number}. {changes}. Your new total is {total}. You'll receive a confirmation text shortly.",
+            "modify_time_error": "Order #{order_number} has passed the modification window. Let me transfer you to the shop who can help.",
+            "modify_preparing_error": "Order #{order_number} is already being prepared, so I can't change the items. I can update special instructions or you can cancel and reorder. What would you like?",
+            "modify_generic_error": "I couldn't modify this order. Let me transfer you to someone who can help.",
+            "modify_exception": "Sorry, I'm having trouble modifying your order. Let me transfer you to someone who can help.",
+            "cancel_system_error": "Sorry, I'm having trouble accessing the system right now. Let me transfer you to someone who can help.",
+            "cancel_search_error": "I'm having trouble finding your order. Let me transfer you to someone who can help.",
+            "cancel_no_orders": "I couldn't find any recent orders for this phone number. Could you check the number is correct, or would you like me to transfer you to someone who can help?",
+            "cancel_already_preparing": "I found your order(s) {orders}, but they're already being prepared or on the way. I can transfer you to the shop manager who can help you with this. Would you like me to do that?",
+            "cancel_already_complete": "I found your previous orders, but they've already been completed or cancelled. Is there anything else I can help you with?",
+            "cancel_order_not_found": "I couldn't find order #{order_number} in your cancellable orders. Your cancellable orders are: {orders}. Which one would you like to cancel?",
+            "cancel_multiple_orders": "I found {count} cancellable orders for this number: {orders}. Which order number would you like to cancel?",
+            "cancel_not_cancellable": "I'm sorry, but order #{order_number} is already {status}. I can transfer you to the shop manager who can help you with this. Would you like me to do that?",
+            "cancel_success": "I've cancelled order #{order_number} for £{total:.2f}. You should receive a confirmation text shortly. Is there anything else I can help you with?",
+            "cancel_out_for_delivery": "I'm sorry, but order #{order_number} is already out for delivery. I can transfer you to a manager who may be able to contact the driver. Would you like me to do that?",
+            "cancel_time_error": "I'm sorry, but order #{order_number} has passed the cancellation window. Let me transfer you to the shop manager who can help you with this.",
+            "cancel_already_delivered": "Order #{order_number} has already been delivered, so I can't cancel it. Is there something wrong with your order? Let me transfer you to someone who can help.",
+            "cancel_generic_error": "I'm unable to cancel this order automatically. Let me transfer you to someone who can help. The system said: {error}",
+            "cancel_exception": "Sorry, I'm having trouble cancelling your order. Let me transfer you to someone who can help right away.",
+            "transfer_message": "Let me transfer you to one of our team members who can help you with that.",
+            "transfer_error": "I'm having trouble transferring you. Please hold.",
+        },
+        "uz": {
+            "postcode_error": "Kechirasiz, manzilingizni tekshirishda muammo bor. O'zingiz olib ketsangiz bo'ladimi?",
+            "postcode_validation_error": "Kechirasiz, hozir manzilni tekshira olmayapman. O'zingiz olib ketsangiz bo'ladimi?",
+            "size_required": "{item_name}ning qanday o'lchamini xohlaysiz? Bizda {sizes} bor.",
+            "item_available": "Ajoyib! {size} {item_name} {price} so'm.",
+            "item_available_no_size": "Ajoyib! {item_name} {price} so'm.",
+            "size_not_available": "Kechirasiz, bizda {size} {item_name} yo'q. Bizda {sizes} bor.",
+            "item_not_found": "Kechirasiz, {item_name}ni menyumizda topa olmadim. Bizda nimalar borligini aytib beraymi?",
+            "item_check_error": "Kechirasiz, mahsulotni tekshirishda muammo bo'ldi. Qayta aytib ko'ring?",
+            "price_lookup_error": "Avval narxlarni tekshirishim kerak. Har bir mahsulotni tekshirib ko'raman.",
+            "price_not_found_error": "{item_name}ning narxini tekshirishim kerak. Tekshirib ko'raman.",
+            "total_error": "Umumiy narxni hisoblashda muammo bo'ldi. Mahsulotlarni yana bir bor tekshirib ko'raman.",
+            "order_empty": "Buyurtmangiz bo'sh. Nima buyurtma qilmoqchisiz?",
+            "name_required": "Buyurtmani yakunlash uchun ismingiz kerak. Ismingiz nima?",
+            "phone_required": "Buyurtmani yakunlash uchun telefon raqamingiz kerak. Telefon raqamingiz nima?",
+            "phone_validation_uk": "Telefon raqamingiz {count} raqamdan iborat, lekin Britaniya raqamlari 10 yoki 11 raqamdan iborat bo'lishi kerak. Iltimos, telefon raqamingizni qayta aytib bering.",
+            "phone_validation_uz": "Telefon raqamingiz {count} raqamdan iborat, lekin O'zbekiston raqami +998 bilan boshlanib, jami 12 raqamdan iborat bo'lishi kerak. Masalan: +998 90 123 45 67. Iltimos, telefon raqamingizni qayta aytib bering.",
+            "postcode_required": "Yetkazib berish uchun manzilingiz kerak. Manzilingiz qayerda?",
+            "phone_format_error": "Telefon raqam formatida muammo bor. Menda {phone} raqami bor. Iltimos, telefon raqamingizni yana bir bor tasdiqlang?",
+            "order_submit_error": "Kechirasiz, buyurtmani joylashtirishda muammo bo'ldi. Sizni yordam bera oladigan xodimga bog'layman.",
+            "order_submit_generic_error": "Kechirasiz, buyurtmangizni yakunlay olmadim. Sizga yordam beradigan odamni topaman.",
+            "order_success": "#{order_number} buyurtma tasdiqlandi!",
+            "modify_system_error": "Kechirasiz, tizimga kirishda muammo bor. Sizni yordam bera oladigan xodimga bog'layman.",
+            "modify_search_error": "Buyurtmangizni topishda muammo bo'lyapti. Sizni yordam bera oladigan xodimga bog'layman.",
+            "modify_no_orders": "Bu telefon raqamiga oxirgi buyurtmalarni topa olmadim. Raqamni tekshirib ko'ring?",
+            "modify_no_modifiable": "Avvalgi buyurtmalaringizni topdim, lekin ularni o'zgartirib bo'lmaydi. Yana qanday yordam bera olaman?",
+            "modify_order_not_found": "#{order_number} buyurtmani topa olmadim. O'zgartirish mumkin bo'lgan buyurtmalar: {orders}.",
+            "modify_current_order": "#{order_number} buyurtmangizni topdim, unda {items} bor. Nima qo'shmoqchisiz yoki olib tashlamoqchisiz?",
+            "modify_too_late": "#{order_number} buyurtma allaqachon {status}, shuning uchun mahsulotlarni o'zgartira olmayman. Ko'rsatmalarni yangilashim yoki bekor qilib qaytadan buyurtma berishingiz mumkin. Nima qilishni xohlaysiz?",
+            "modify_price_error": "{item_name}ning narxini topa olmadim. Sizni yordam bera oladigan xodimga bog'layman.",
+            "modify_no_changes": "O'zgarishlar qabul qilmadim. Nimani o'zgartirmoqchisiz?",
+            "modify_success": "#{order_number} buyurtmani yangiladim. {changes}. Yangi summa {total}. Tez orada SMS tasdig olasiz.",
+            "modify_time_error": "#{order_number} buyurtma o'zgartirish muddatidan o'tib ketgan. Sizni yordam bera oladigan do'konga bog'layman.",
+            "modify_preparing_error": "#{order_number} buyurtma allaqachon tayyorlanmoqda, shuning uchun mahsulotlarni o'zgartira olmayman. Ko'rsatmalarni yangilashim yoki bekor qilib qaytadan buyurtma berishingiz mumkin. Nima qilishni xohlaysiz?",
+            "modify_generic_error": "Bu buyurtmani o'zgartira olmadim. Sizni yordam bera oladigan xodimga bog'layman.",
+            "modify_exception": "Kechirasiz, buyurtmangizni o'zgartirishda muammo bo'ldi. Sizni yordam bera oladigan xodimga bog'layman.",
+            "cancel_system_error": "Kechirasiz, tizimga kirishda muammo bor. Sizni yordam bera oladigan xodimga bog'layman.",
+            "cancel_search_error": "Buyurtmangizni topishda muammo bo'lyapti. Sizni yordam bera oladigan xodimga bog'layman.",
+            "cancel_no_orders": "Bu telefon raqamiga oxirgi buyurtmalarni topa olmadim. Raqamni tekshirib ko'ring yoki sizni yordam bera oladigan xodimga bog'layinmi?",
+            "cancel_already_preparing": "{orders} buyurtmangiz(lar)ni topdim, lekin ular allaqachon tayyorlanmoqda yoki yo'lda. Sizni bu borada yordam bera oladigan do'kon menejeriga bog'layman. Rozimisiz?",
+            "cancel_already_complete": "Avvalgi buyurtmalaringizni topdim, lekin ular allaqachon yakunlangan yoki bekor qilingan. Yana qanday yordam bera olaman?",
+            "cancel_order_not_found": "#{order_number} buyurtmani bekor qilish mumkin bo'lgan buyurtmalaringizda topa olmadim. Bekor qilish mumkin bo'lgan buyurtmalar: {orders}. Qaysi birini bekor qilmoqchisiz?",
+            "cancel_multiple_orders": "Bu raqamga {count} ta bekor qilish mumkin bo'lgan buyurtma topdim: {orders}. Qaysi buyurtma raqamini bekor qilmoqchisiz?",
+            "cancel_not_cancellable": "Kechirasiz, lekin #{order_number} buyurtma allaqachon {status}. Sizni bu borada yordam bera oladigan do'kon menejeriga bog'layman. Rozimisiz?",
+            "cancel_success": "#{order_number} buyurtmani {total} so'm uchun bekor qildim. Tez orada SMS tasdig olasiz. Yana qanday yordam bera olaman?",
+            "cancel_out_for_delivery": "Kechirasiz, lekin #{order_number} buyurtma allaqachon yo'lda. Sizni haydovchiga aloqa qila oladigan menejerga bog'layman. Rozimisiz?",
+            "cancel_time_error": "Kechirasiz, lekin #{order_number} buyurtma bekor qilish muddatidan o'tib ketgan. Sizni bu borada yordam bera oladigan do'kon menejeriga bog'layman.",
+            "cancel_already_delivered": "#{order_number} buyurtma allaqachon yetkazib berilgan, shuning uchun uni bekor qila olmayman. Buyurtmangizda muammo bormi? Sizni yordam bera oladigan xodimga bog'layman.",
+            "cancel_generic_error": "Bu buyurtmani avtomatik bekor qila olmayman. Sizni yordam bera oladigan xodimga bog'layman. Tizim xabari: {error}",
+            "cancel_exception": "Kechirasiz, buyurtmangizni bekor qilishda muammo bo'ldi. Darhol sizni yordam bera oladigan xodimga bog'layman.",
+            "transfer_message": "Sizni bu borada yordam bera oladigan xodimimizga bog'layman.",
+            "transfer_error": "Sizni bog'lashda muammo bo'lyapti. Iltimos, kuting.",
+        }
+    }
+
+    lang = "uz" if language.lower().startswith("uz") else "en"
+    template = messages[lang].get(key, messages["en"].get(key, key))
+
+    try:
+        return template.format(**kwargs)
+    except KeyError:
+        return template
+
+
 async def validate_postcode_impl(
     args: Dict[str, Any],
     shop_config: Dict[str, Any],
     state_manager: OrderStateManager,
-    session: aiohttp.ClientSession
+    session: aiohttp.ClientSession,
+    language: str = "en"
 ) -> Dict[str, Any]:
     """Validate UK postcode for delivery"""
     try:
@@ -32,7 +154,7 @@ async def validate_postcode_impl(
             logger.error("no_shop_id_found", shop_config=shop_config)
             return {
                 "valid": False,
-                "message": "Sorry, I'm having trouble processing your postcode right now. Would you like to collect instead?"
+                "message": _get_message("postcode_error", language)
             }
 
         # Call backend API
@@ -60,7 +182,7 @@ async def validate_postcode_impl(
         logger.error("postcode_validation_error", error=str(e))
         return {
             "valid": False,
-            "message": "Sorry, I couldn't check that postcode right now. Would you like to collect instead?"
+            "message": _get_message("postcode_validation_error", language)
         }
 
 
@@ -68,7 +190,8 @@ async def check_item_availability_impl(
     args: Dict[str, Any],
     shop_config: Dict[str, Any],
     _state_manager: OrderStateManager,
-    _session: aiohttp.ClientSession
+    _session: aiohttp.ClientSession,
+    language: str = "en"
 ) -> Dict[str, Any]:
     """Check if menu item exists and get price"""
     try:
@@ -78,6 +201,7 @@ async def check_item_availability_impl(
         logger.info("checking_item", item_name=item_name, size=size)
 
         menu = shop_config.get("menu", [])
+        from locale_config import format_currency
 
         # Search menu
         for item in menu:
@@ -92,45 +216,48 @@ async def check_item_availability_impl(
                             "item": item,
                             "requires_size": True,
                             "available_sizes": list(sizes.keys()),
-                            "message": f"What size {item['name']} would you like? We have {', '.join(sizes.keys())}."
+                            "message": _get_message("size_required", language, item_name=item['name'], sizes=', '.join(sizes.keys()))
                         }
 
                     # Check if requested size exists
                     if size in sizes or size.capitalize() in sizes:
                         size_key = size if size in sizes else size.capitalize()
+                        price_formatted = format_currency(sizes[size_key], language)
                         return {
                             "available": True,
                             "item": item,
                             "size": size_key,
                             "price": sizes[size_key],
-                            "message": f"Great! {size_key} {item['name']} is £{sizes[size_key]:.2f}."
+                            "message": _get_message("item_available", language, size=size_key, item_name=item['name'], price=sizes[size_key]) if language.startswith("en") else f"Ajoyib! {size_key} {item['name']} {price_formatted}."
                         }
                     else:
                         return {
                             "available": False,
-                            "message": f"Sorry, we don't have {size} {item['name']}. We have {', '.join(sizes.keys())}."
+                            "message": _get_message("size_not_available", language, size=size, item_name=item['name'], sizes=', '.join(sizes.keys()))
                         }
                 else:
                     # No size variants
+                    price = item.get("price", 0)
+                    price_formatted = format_currency(price, language)
                     return {
                         "available": True,
                         "item": item,
-                        "price": item.get("price", 0),
-                        "message": f"Great! {item['name']} is £{item.get('price', 0):.2f}."
+                        "price": price,
+                        "message": _get_message("item_available_no_size", language, item_name=item['name'], price=price) if language.startswith("en") else f"Ajoyib! {item['name']} {price_formatted}."
                     }
 
         # Item not found
         logger.warning("item_not_found", item_name=item_name)
         return {
             "available": False,
-            "message": f"Sorry, I couldn't find {item_name} on our menu. Would you like me to tell you what we have?"
+            "message": _get_message("item_not_found", language, item_name=item_name)
         }
 
     except Exception as e:
         logger.error("item_check_error", error=str(e))
         return {
             "available": False,
-            "message": "Sorry, I'm having trouble checking that item. Could you try again?"
+            "message": _get_message("item_check_error", language)
         }
 
 
@@ -138,7 +265,8 @@ async def calculate_total_impl(
     args: Dict[str, Any],
     shop_config: Dict[str, Any],
     state_manager: OrderStateManager,
-    session: aiohttp.ClientSession
+    session: aiohttp.ClientSession,
+    language: str = "en"
 ) -> Dict[str, Any]:
     """Calculate order total with deals and fees"""
     try:
@@ -150,7 +278,7 @@ async def calculate_total_impl(
             # Return a simple message - the LLM should call check_item_availability first
             return {
                 "error": True,
-                "message": "I need to check the prices first. Let me look up each item for you.",
+                "message": _get_message("price_lookup_error", language),
                 "subtotal": 0,
                 "total": 0
             }
@@ -206,7 +334,7 @@ async def calculate_total_impl(
                     # Return error asking LLM to check availability first
                     return {
                         "error": True,
-                        "message": f"I need to verify the price for {item_name}. Let me check that for you.",
+                        "message": _get_message("price_not_found_error", language, item_name=item_name),
                         "subtotal": 0,
                         "total": 0
                     }
@@ -260,7 +388,7 @@ async def calculate_total_impl(
         except:
             return {
                 "error": True,
-                "message": "I'm having trouble calculating the total. Let me check those items again.",
+                "message": _get_message("total_error", language),
                 "subtotal": 0,
                 "total": 0
             }
@@ -270,12 +398,21 @@ def format_uk_phone(phone: str) -> str:
     """
     Format phone number to accepted backend formats (international format for storage).
     Accepts: +447912345678, 07912345678, +998901234567, 0901234567
+    Also handles Uzbek STT transcriptions like "pilyus 9 9 8..." (pilyus = plus)
     Returns: Normalized international format (+44... or +998...)
     """
     import re
 
+    # Handle Uzbek STT transcription of "plus" -> "pilyus" or "plyus"
+    phone = phone.lower().strip()
+    if phone.startswith('pilyus') or phone.startswith('plyus'):
+        # Replace Uzbek "pilyus/plyus" with "+"
+        phone = '+' + phone[6:].strip()  # "pilyus " = 6 chars
+    elif phone.startswith('plus'):
+        phone = '+' + phone[4:].strip()  # "plus " = 4 chars
+
     # Remove spaces but keep + sign
-    phone = phone.strip().replace(' ', '')
+    phone = phone.replace(' ', '')
 
     # If already in international format (+44 or +998), keep it
     if phone.startswith('+44') or phone.startswith('+998'):
@@ -342,7 +479,8 @@ async def submit_order_impl(
     args: Dict[str, Any],
     shop_config: Dict[str, Any],
     state_manager: OrderStateManager,
-    session: aiohttp.ClientSession
+    session: aiohttp.ClientSession,
+    language: str = "en"
 ) -> Dict[str, Any]:
     """Submit completed order to backend"""
     try:
@@ -358,7 +496,7 @@ async def submit_order_impl(
         # Get full state for complete order (might be empty in console mode)
         state = state_manager.get_state() or {}
 
-        # Format phone number to UK standard
+        # Format phone number to international standard (UK or Uzbek)
         raw_phone = order_data.get("customer_phone", "")
         formatted_phone = format_uk_phone(raw_phone)
 
@@ -386,32 +524,43 @@ async def submit_order_impl(
         if order_data.get("deliveryFee") is not None:
             payload["deliveryFee"] = order_data["deliveryFee"]
 
-        # Validate required fields
+        # Validate required fields with language-specific messages
         if not payload["customerName"]:
             return {
                 "success": False,
-                "message": "I need your name to complete the order. What's your name?"
+                "message": _get_message("name_required", language)
             }
 
         if not payload["customerPhone"]:
             return {
                 "success": False,
-                "message": "I need your phone number to complete the order. What's your phone number?"
+                "message": _get_message("phone_required", language)
             }
 
-        # Validate phone number format (UK mobile should be 11 digits, landline 10-11)
+        # Validate phone number format based on language (UK: 10-11 digits, UZ: 12 digits with +998)
         import re
         phone_digits = re.sub(r'\D', '', raw_phone)
-        if len(phone_digits) < 10 or len(phone_digits) > 11:
-            return {
-                "success": False,
-                "message": f"I have {len(phone_digits)} digits for your phone number, but UK numbers should be 10 or 11 digits. Could you please repeat your phone number?"
-            }
+
+        # Determine expected phone format based on language
+        if language.lower().startswith("uz"):
+            # Uzbek phone: +998XXXXXXXXX = 12 digits total
+            if len(phone_digits) != 12 or not phone_digits.startswith("998"):
+                return {
+                    "success": False,
+                    "message": _get_message("phone_validation_uz", language, count=len(phone_digits))
+                }
+        else:
+            # UK phone: 10-11 digits
+            if len(phone_digits) < 10 or len(phone_digits) > 11:
+                return {
+                    "success": False,
+                    "message": _get_message("phone_validation_uk", language, count=len(phone_digits))
+                }
 
         if not payload["items"]:
             return {
                 "success": False,
-                "message": "Your order is empty. What would you like to order?"
+                "message": _get_message("order_empty", language)
             }
 
         # Add address if delivery
@@ -420,7 +569,7 @@ async def submit_order_impl(
             if not postcode:
                 return {
                     "success": False,
-                    "message": "I need your postcode for delivery. What's your postcode?"
+                    "message": _get_message("postcode_required", language)
                 }
 
             # Build address object, only include city if provided
@@ -463,19 +612,19 @@ async def submit_order_impl(
                     if "customerPhone" in error.get("path", []):
                         return {
                             "success": False,
-                            "message": f"There seems to be an issue with the phone number format. The number I have is {formatted_phone}. Could you please confirm your phone number again?"
+                            "message": _get_message("phone_format_error", language, phone=formatted_phone)
                         }
 
                 return {
                     "success": False,
-                    "message": "Sorry, there was a problem placing your order. Let me transfer you to someone who can help."
+                    "message": _get_message("order_submit_error", language)
                 }
 
     except Exception as e:
         logger.error("order_submission_error", error=str(e))
         return {
             "success": False,
-            "message": "Sorry, I couldn't complete your order. Let me get someone to help you."
+            "message": _get_message("order_submit_generic_error", language)
         }
 
 
@@ -483,7 +632,8 @@ async def modify_order_impl(
     args: Dict[str, Any],
     shop_config: Dict[str, Any],
     _state_manager: OrderStateManager,
-    session: aiohttp.ClientSession
+    session: aiohttp.ClientSession,
+    language: str = "en"
 ) -> Dict[str, Any]:
     """Modify an existing order by adding/removing items or updating details"""
     try:
@@ -748,7 +898,8 @@ async def cancel_order_impl(
     args: Dict[str, Any],
     shop_config: Dict[str, Any],
     _state_manager: OrderStateManager,
-    session: aiohttp.ClientSession
+    session: aiohttp.ClientSession,
+    language: str = "en"
 ) -> Dict[str, Any]:
     """Cancel an existing order by looking up customer's phone number"""
     try:
@@ -937,7 +1088,8 @@ async def transfer_to_human_impl(
     args: Dict[str, Any],
     _shop_config: Dict[str, Any],
     state_manager: OrderStateManager,
-    _session: aiohttp.ClientSession
+    _session: aiohttp.ClientSession,
+    language: str = "en"
 ) -> Dict[str, Any]:
     """Transfer call to human staff member"""
     try:
@@ -953,14 +1105,14 @@ async def transfer_to_human_impl(
 
         return {
             "transferred": True,
-            "message": "Let me transfer you to one of our team members who can help you with that."
+            "message": _get_message("transfer_message", language)
         }
 
     except Exception as e:
         logger.error("transfer_error", error=str(e))
         return {
             "transferred": False,
-            "message": "I'm having trouble transferring you. Please hold."
+            "message": _get_message("transfer_error", language)
         }
 
 
