@@ -1,7 +1,7 @@
 import os
 import aiohttp
 import structlog
-from typing import Any, Dict, Optional, Annotated
+from typing import Optional, Annotated
 from pydantic import Field
 from livekit.agents import JobContext
 from livekit.agents.llm import function_tool
@@ -65,12 +65,14 @@ class PizzaOrderAgent(Agent):
         self,
         _context: RunContext,
         postcode: str,
-    ) -> Dict[str, Any]:
-        """Validate a UK postcode to check if we deliver to that area.
+    ) -> str:
+        """Validate delivery address/postcode to check if we deliver to that area.
 
         Args:
-            postcode: The UK postcode to validate (e.g., SW1A 2AA)
+            postcode: The postcode (UK: SW1A 2AA) or district name (Uzbek: Chilonzor, Yashnobod)
         """
+        from locale_config import format_currency
+
         session = await self._get_http_session()
         result = await validate_postcode_impl(
             {"postcode": postcode},
@@ -83,9 +85,13 @@ class PizzaOrderAgent(Agent):
         # Return the result for the LLM to use
         message = result.get("message", "")
         if result.get("valid"):
-            message = f"Great! We deliver to {postcode}. The delivery fee is £{result.get('deliveryFee', 2.50):.2f}."
+            delivery_fee_formatted = format_currency(result.get('deliveryFee', 2.50), self.language)
+            if self.language.lower().startswith("uz"):
+                message = f"Ajoyib! {postcode}ga yetkazib beramiz. Yetkazib berish to'lovi: {delivery_fee_formatted}"
+            else:
+                message = f"Great! We deliver to {postcode}. The delivery fee is {delivery_fee_formatted}."
 
-        return result, message
+        return message
 
     @function_tool()
     async def check_item_availability(
@@ -93,7 +99,7 @@ class PizzaOrderAgent(Agent):
         _context: RunContext,
         item_name: str,
         size: Annotated[Optional[str], Field(default=None, description="Optional size (e.g., 'small', 'medium', 'large'). Not needed for items without sizes like drinks or sides.")] = None,
-    ) -> Dict[str, Any]:
+    ) -> str:
         """Check if a menu item is available and get its price.
 
         Args:
@@ -109,15 +115,15 @@ class PizzaOrderAgent(Agent):
             language=self.language
         )
 
-        message = result.get("message", "")
-        return result, message
+        # Message is already translated in the implementation
+        return result.get("message", "")
 
     @function_tool()
     async def calculate_total(
         self,
         _context: RunContext,
         items: list,
-    ) -> Dict[str, Any]:
+    ) -> str:
         """Calculate the total price including deals, discounts, and delivery fees.
 
         Args:
@@ -132,15 +138,53 @@ class PizzaOrderAgent(Agent):
             language=self.language
         )
 
+        from locale_config import format_currency
+        from uzbek_translations import translate_menu_items, translate_item_name
+
         total = result.get("total", 0)
-        message = f"Your total comes to £{total:.2f}"
+        total_formatted = format_currency(total, self.language)
 
-        if result.get("discount", 0) > 0:
-            message += f" (including a £{result['discount']:.2f} discount)"
-        if result.get("deliveryFee", 0) > 0:
-            message += f" plus £{result['deliveryFee']:.2f} delivery"
+        # Translate menu items for Uzbek
+        display_items = translate_menu_items(items, self.language)
 
-        return result, message
+        # Build item list for message
+        item_descriptions = []
+        for item in display_items:
+            name = item.get("name", "")
+            quantity = item.get("quantity", 1)
+            size = item.get("size")
+
+            if size:
+                # Translate size as well
+                if self.language.lower().startswith("uz"):
+                    size_uz = translate_item_name(size)
+                    item_descriptions.append(f"{quantity} ta {size_uz} {name}")
+                else:
+                    item_descriptions.append(f"{quantity} {size} {name}")
+            else:
+                item_descriptions.append(f"{quantity} ta {name}" if self.language.lower().startswith("uz") else f"{quantity} {name}")
+
+        items_text = ", ".join(item_descriptions)
+
+        # Language-specific messages
+        if self.language.lower().startswith("uz"):
+            message = f"Demak, {items_text}. Umumiy summa {total_formatted}"
+            if result.get("discount", 0) > 0:
+                discount_formatted = format_currency(result['discount'], self.language)
+                message += f" (chegirma: {discount_formatted})"
+            if result.get("deliveryFee", 0) > 0:
+                delivery_formatted = format_currency(result['deliveryFee'], self.language)
+                message += f" va yetkazib berish: {delivery_formatted}"
+        else:
+            message = f"So that's {items_text}. Your total comes to {total_formatted}"
+            if result.get("discount", 0) > 0:
+                discount_formatted = format_currency(result['discount'], self.language)
+                message += f" (including a {discount_formatted} discount)"
+            if result.get("deliveryFee", 0) > 0:
+                delivery_formatted = format_currency(result['deliveryFee'], self.language)
+                message += f" plus {delivery_formatted} delivery"
+
+        return message
 
     @function_tool()
     async def submit_order(
@@ -148,24 +192,24 @@ class PizzaOrderAgent(Agent):
         _context: RunContext,
         customer_name: str,
         customer_phone: str,
-        order_type: str,
+        order_type: Annotated[str, Field(description="MUST be EXACTLY 'delivery' or 'collection' (NOT 'pickup')")],
         items: list,
         total: float,
-        postcode: Annotated[Optional[str], Field(default=None, description="Delivery postcode (required for delivery orders)")] = None,
-        address_line1: Annotated[Optional[str], Field(default=None, description="Delivery address line 1 (optional)")] = None,
+        postcode: Annotated[Optional[str], Field(default=None, description="Delivery postcode (REQUIRED for UK delivery orders, OPTIONAL for Uzbek delivery - leave empty if Uzbek)")] = None,
+        address_line1: Annotated[Optional[str], Field(default=None, description="Delivery address line 1 (REQUIRED for Uzbek delivery - full address including district/street/house, OPTIONAL for UK)")] = None,
         city: Annotated[Optional[str], Field(default=None, description="Delivery city (optional)")] = None,
         special_instructions: Annotated[Optional[str], Field(default=None, description="Any special instructions for the order (optional)")] = None,
-    ) -> Dict[str, Any]:
+    ) -> str:
         """Submit the completed order to the system.
 
         Args:
             customer_name: Customer's full name
             customer_phone: Customer's phone number
-            order_type: Either 'delivery' or 'collection'
+            order_type: MUST be EXACTLY 'delivery' or 'collection' (use 'collection' for pickup/takeaway, NOT 'pickup')
             items: List of order items (each item should be an object with name, size, quantity, price)
-            total: Total order amount in GBP
-            postcode: Delivery postcode (required for delivery orders)
-            address_line1: Delivery address line 1 (optional)
+            total: Total order amount in GBP/UZS
+            postcode: Delivery postcode (REQUIRED for UK, leave empty for Uzbekistan)
+            address_line1: Delivery address (REQUIRED for Uzbekistan with full address, optional for UK)
             city: Delivery city (optional)
             special_instructions: Any special instructions for the order (optional)
         """
@@ -195,7 +239,7 @@ class PizzaOrderAgent(Agent):
             # Mark order as submitted
             self.state_manager.update_state({"order_submitted": True})
 
-        return result, message
+        return message
 
     @function_tool()
     async def modify_order(
@@ -205,7 +249,7 @@ class PizzaOrderAgent(Agent):
         order_number: Annotated[Optional[int], Field(default=None, description="Optional order number (if customer knows it)")] = None,
         items: Annotated[Optional[list], Field(default=None, description="COMPLETE list of ALL items for the final order (not just changes). Leave empty to retrieve current order first.")] = None,
         special_instructions: Annotated[Optional[str], Field(default=None, description="Updated special instructions")] = None,
-    ) -> Dict[str, Any]:
+    ) -> str:
         """Modify an existing order by changing items or instructions.
 
         IMPORTANT: When modifying items, you must pass the COMPLETE list of ALL items
@@ -249,7 +293,7 @@ class PizzaOrderAgent(Agent):
         )
 
         message = result.get("message", "")
-        return result, message
+        return message
 
     @function_tool()
     async def cancel_order(
@@ -258,7 +302,7 @@ class PizzaOrderAgent(Agent):
         customer_phone: str,
         order_number: Annotated[Optional[int], Field(default=None, description="Optional order number for confirmation (if customer knows it)")] = None,
         reason: Annotated[Optional[str], Field(default=None, description="Optional reason for cancellation")] = None,
-    ) -> Dict[str, Any]:
+    ) -> str:
         """Cancel an existing order for the customer.
 
         Args:
@@ -280,7 +324,7 @@ class PizzaOrderAgent(Agent):
         )
 
         message = result.get("message", "")
-        return result, message
+        return message
 
     @function_tool()
     async def use_caller_phone(
@@ -314,7 +358,7 @@ class PizzaOrderAgent(Agent):
         self,
         _context: RunContext,
         reason: str,
-    ) -> Dict[str, Any]:
+    ) -> str:
         """Transfer the call to a human staff member.
 
         Args:
@@ -330,7 +374,7 @@ class PizzaOrderAgent(Agent):
         )
 
         message = result.get("message", "Let me transfer you to one of our team members.")
-        return result, message
+        return message
 
     async def on_enter(self):
         """Called when agent enters the session - greet the customer"""

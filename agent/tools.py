@@ -202,6 +202,7 @@ async def check_item_availability_impl(
 
         menu = shop_config.get("menu", [])
         from locale_config import format_currency
+        from uzbek_translations import translate_item_name, translate_text_with_items
 
         # Search menu
         for item in menu:
@@ -209,31 +210,43 @@ async def check_item_availability_impl(
                 # Check if size is required
                 sizes = item.get("sizes", {})
 
+                # Get translated item name for Uzbek TTS
+                display_name = translate_item_name(item['name']) if language.lower().startswith("uz") else item['name']
+
                 if sizes:
                     if not size:
+                        # Translate size names too
+                        translated_sizes = [translate_item_name(s) if language.lower().startswith("uz") else s for s in sizes.keys()]
+                        sizes_str = ', '.join(translated_sizes)
                         return {
                             "available": True,
                             "item": item,
                             "requires_size": True,
                             "available_sizes": list(sizes.keys()),
-                            "message": _get_message("size_required", language, item_name=item['name'], sizes=', '.join(sizes.keys()))
+                            "message": _get_message("size_required", language, item_name=display_name, sizes=sizes_str)
                         }
 
                     # Check if requested size exists
                     if size in sizes or size.capitalize() in sizes:
                         size_key = size if size in sizes else size.capitalize()
                         price_formatted = format_currency(sizes[size_key], language)
+                        # Translate size for display
+                        display_size = translate_item_name(size_key) if language.lower().startswith("uz") else size_key
                         return {
                             "available": True,
                             "item": item,
                             "size": size_key,
                             "price": sizes[size_key],
-                            "message": _get_message("item_available", language, size=size_key, item_name=item['name'], price=sizes[size_key]) if language.startswith("en") else f"Ajoyib! {size_key} {item['name']} {price_formatted}."
+                            "message": _get_message("item_available", language, size=display_size, item_name=display_name, price=sizes[size_key]) if language.startswith("en") else f"Ajoyib! {display_size} {display_name} {price_formatted}."
                         }
                     else:
+                        # Translate size names for error message
+                        translated_sizes = [translate_item_name(s) if language.lower().startswith("uz") else s for s in sizes.keys()]
+                        sizes_str = ', '.join(translated_sizes)
+                        display_size = translate_item_name(size) if language.lower().startswith("uz") else size
                         return {
                             "available": False,
-                            "message": _get_message("size_not_available", language, size=size, item_name=item['name'], sizes=', '.join(sizes.keys()))
+                            "message": _get_message("size_not_available", language, size=display_size, item_name=display_name, sizes=sizes_str)
                         }
                 else:
                     # No size variants
@@ -243,14 +256,15 @@ async def check_item_availability_impl(
                         "available": True,
                         "item": item,
                         "price": price,
-                        "message": _get_message("item_available_no_size", language, item_name=item['name'], price=price) if language.startswith("en") else f"Ajoyib! {item['name']} {price_formatted}."
+                        "message": _get_message("item_available_no_size", language, item_name=display_name, price=price) if language.startswith("en") else f"Ajoyib! {display_name} {price_formatted}."
                     }
 
-        # Item not found
+        # Item not found - translate the searched item name
         logger.warning("item_not_found", item_name=item_name)
+        display_item_name = translate_item_name(item_name) if language.lower().startswith("uz") else item_name
         return {
             "available": False,
-            "message": _get_message("item_not_found", language, item_name=item_name)
+            "message": _get_message("item_not_found", language, item_name=display_item_name)
         }
 
     except Exception as e:
@@ -394,12 +408,16 @@ async def calculate_total_impl(
             }
 
 
-def format_uk_phone(phone: str) -> str:
+def format_uk_phone(phone: str, language: str = "en") -> str:
     """
     Format phone number to accepted backend formats (international format for storage).
-    Accepts: +447912345678, 07912345678, +998901234567, 0901234567
+    Accepts: +447912345678, 07912345678, +998901234567, 901234567
     Also handles Uzbek STT transcriptions like "pilyus 9 9 8..." (pilyus = plus)
     Returns: Normalized international format (+44... or +998...)
+
+    Args:
+        phone: Phone number in any format
+        language: Language code to determine number format (en/uz)
     """
     import re
 
@@ -423,21 +441,31 @@ def format_uk_phone(phone: str) -> str:
     # Remove all non-digit characters
     digits = re.sub(r'\D', '', phone)
 
-    # Convert to international format if UK/UZ number
+    # Convert to international format based on language and number pattern
+    is_uzbek = language.lower().startswith('uz')
+
     if digits.startswith('44'):
-        # Already has country code, add +
+        # Already has UK country code, add +
         return '+' + digits
     elif digits.startswith('998'):
-        # Already has country code, add +
+        # Already has UZ country code, add +
         return '+' + digits
     elif digits.startswith('0') and len(digits) in [10, 11]:
-        # UK local format: convert to international
+        # UK local format: 07912345678 -> +447912345678
         return '+44' + digits[1:]
-    elif digits.startswith('0') and len(digits) == 9:
-        # Possible UZ format missing country code - but ambiguous, keep as-is
-        return digits
+    elif is_uzbek and len(digits) == 9:
+        # Uzbek local format (9 digits): 901234567 -> +998901234567
+        return '+998' + digits
+    elif is_uzbek and len(digits) == 12 and digits.startswith('998'):
+        # Already correct UZ format without +
+        return '+' + digits
+    elif not is_uzbek and len(digits) == 10:
+        # UK landline without leading 0: 2012345678 -> +442012345678
+        return '+44' + digits
     else:
-        # Unknown format, return as-is
+        # Unknown format, return with + if it looks complete
+        if len(digits) >= 10:
+            return '+' + digits
         return digits
 
 
@@ -498,7 +526,7 @@ async def submit_order_impl(
 
         # Format phone number to international standard (UK or Uzbek)
         raw_phone = order_data.get("customer_phone", "")
-        formatted_phone = format_uk_phone(raw_phone)
+        formatted_phone = format_uk_phone(raw_phone, language)
 
         if raw_phone != formatted_phone:
             logger.info("phone_formatted", original=raw_phone, formatted=formatted_phone)
@@ -538,8 +566,9 @@ async def submit_order_impl(
             }
 
         # Validate phone number format based on language (UK: 10-11 digits, UZ: 12 digits with +998)
+        # IMPORTANT: Validate the FORMATTED phone, not the raw input
         import re
-        phone_digits = re.sub(r'\D', '', raw_phone)
+        phone_digits = re.sub(r'\D', '', formatted_phone)
 
         # Determine expected phone format based on language
         if language.lower().startswith("uz"):
@@ -565,18 +594,37 @@ async def submit_order_impl(
 
         # Add address if delivery
         if payload["orderType"] == "delivery":
+            # For Uzbek locale, postcode is optional (use district name in address_line1)
+            # For UK/EN locale, postcode is mandatory
+            is_uzbek = language.lower().startswith("uz")
+
             postcode = order_data.get("postcode") or state.get("customer", {}).get("address", {}).get("postcode")
-            if not postcode:
+            address_line1 = order_data.get("address_line1", "")
+
+            # Validate we have some form of address
+            if not is_uzbek and not postcode:
+                # UK requires postcode
+                return {
+                    "success": False,
+                    "message": _get_message("postcode_required", language)
+                }
+            elif is_uzbek and not address_line1:
+                # Uzbek requires at least address_line1 (district/street)
                 return {
                     "success": False,
                     "message": _get_message("postcode_required", language)
                 }
 
-            # Build address object, only include city if provided
-            address = {
-                "postcode": postcode,
-                "line1": order_data.get("address_line1", "")
-            }
+            # Build address object
+            address = {}
+
+            # Only add postcode if it exists (UK requires it, Uzbek doesn't)
+            if postcode:
+                address["postcode"] = postcode
+
+            # Add address line 1 (required for both)
+            if address_line1:
+                address["line1"] = address_line1
 
             # Only add city if it has a value
             city = order_data.get("city")
@@ -644,8 +692,8 @@ async def modify_order_impl(
         special_instructions = args.get("special_instructions")  # For instruction updates
         address = args.get("address")  # For address updates
 
-        # Format phone to UK standard
-        formatted_phone = format_uk_phone(customer_phone)
+        # Format phone to UK/UZ standard
+        formatted_phone = format_uk_phone(customer_phone, language)
 
         logger.info("modifying_order", phone=formatted_phone, order_number=order_number, type=modification_type)
 
@@ -907,8 +955,8 @@ async def cancel_order_impl(
         order_number = args.get("order_number")  # Optional - for confirmation
         reason = args.get("reason", "Customer requested cancellation via phone")
 
-        # Format phone to UK standard
-        formatted_phone = format_uk_phone(customer_phone)
+        # Format phone to UK/UZ standard
+        formatted_phone = format_uk_phone(customer_phone, language)
 
         logger.info("cancelling_order", phone=formatted_phone, order_number=order_number)
 

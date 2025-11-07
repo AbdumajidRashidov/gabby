@@ -852,7 +852,7 @@ export const translations: Record<Language, Translations> = {
       large: 'Katta',
       availableForOrdering: 'Buyurtma qilish uchun mavjud',
       markAvailable: 'Mavjud qilish',
-      markUnavailable: 'Mavjud emasligini belgilash',
+      markUnavailable: 'Mavjud emas',
       noItems: 'Hali mahsulotlar yo\'q',
       addFirstItem: 'Birinchi mahsulotni yaratish uchun "Mahsulot qo\'shish" tugmasini bosing',
       selectShop: 'Iltimos, do\'konni tanlang',

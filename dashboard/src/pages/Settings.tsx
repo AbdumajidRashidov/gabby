@@ -54,6 +54,7 @@ export function Settings() {
   const { user, isSuperAdmin } = useAuth();
   const { data: shops, isLoading, error, refetch } = useShops();
   const updateShopMutation = useUpdateShop();
+  const { t } = useTranslation();
 
   const [formData, setFormData] = useState<SettingsForm>({
     name: '',
@@ -114,8 +115,6 @@ export function Settings() {
     );
   }
 
-  const { t } = useTranslation();
-
   if (error) {
     return <PageError error={error as Error} onRetry={() => refetch()} />;
   }
@@ -141,20 +140,7 @@ export function Settings() {
       const checked = (e.target as HTMLInputElement).checked;
       setFormData((prev) => ({ ...prev, [name]: checked }));
     } else {
-      // If language is being changed, update dashboard language and reload
-      if (name === 'language' && (value === 'en' || value === 'uz')) {
-        setFormData((prev) => ({ ...prev, [name]: value }));
-        // Update dashboard language to match voice agent language
-        setCurrentLanguage(value as 'en' | 'uz');
-        // Show toast notification before reload
-        toast.success(value === 'uz' ? 'Til o\'zgartirildi. Sahifa yangilanmoqda...' : 'Language changed. Reloading page...');
-        // Reload page after a short delay to show the toast
-        setTimeout(() => {
-          window.location.reload();
-        }, 1000);
-      } else {
-        setFormData((prev) => ({ ...prev, [name]: value }));
-      }
+      setFormData((prev) => ({ ...prev, [name]: value }));
     }
   };
 
@@ -189,12 +175,24 @@ export function Settings() {
         } : undefined,
       };
 
+      // Check if language was changed
+      const languageChanged = currentShop.settings.language !== formData.language;
+
       await updateShopMutation.mutateAsync({
         id: currentShop._id,
         updates: updateData,
       });
 
-      toast.success(t('settings.changesSaved'));
+      // If language changed, update dashboard language and reload
+      if (languageChanged) {
+        setCurrentLanguage(formData.language as 'en' | 'uz');
+        toast.success(formData.language === 'uz' ? 'Til o\'zgartirildi. Sahifa yangilanmoqda...' : 'Language changed. Reloading page...');
+        setTimeout(() => {
+          window.location.reload();
+        }, 1000);
+      } else {
+        toast.success(t('settings.changesSaved'));
+      }
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
       toast.error(err.response?.data?.message || t('settings.saveFailed'));
