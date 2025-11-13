@@ -41,8 +41,6 @@ class Config:
         """Validate required configuration"""
         if not self.backend_url:
             raise ValueError("BACKEND_URL environment variable is required")
-        if not self.backend_api_key:
-            raise ValueError("BACKEND_API_KEY environment variable is required")
         if not self.redis_url:
             raise ValueError("REDIS_URL environment variable is required")
 

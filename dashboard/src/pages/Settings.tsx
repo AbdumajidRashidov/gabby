@@ -303,7 +303,7 @@ export function Settings() {
                   <span>{t('settings.minDeliveryOrder')}</span>
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-2.5 text-gray-500">£</span>
+                  <span className="absolute left-3 top-2.5 text-gray-500">{getCurrencySymbol(formData.language)}</span>
                   <input
                     type="number"
                     name="minimumDeliveryOrder"
@@ -323,7 +323,7 @@ export function Settings() {
                   <span>{t('settings.deliveryFee')}</span>
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-2.5 text-gray-500">£</span>
+                  <span className="absolute left-3 top-2.5 text-gray-500">{getCurrencySymbol(formData.language)}</span>
                   <input
                     type="number"
                     name="deliveryFee"

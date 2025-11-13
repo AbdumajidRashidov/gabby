@@ -27,9 +27,9 @@ A modern, real-time web dashboard for pizza shop owners to manage orders.
 - **Real-time Order Management** - View and update orders instantly
 - **Dashboard Overview** - Today's metrics (orders, revenue, average order value)
 - **Orders Page** - Beautiful card layout with all order details
-- **Analytics** - Track sales and popular items (placeholder)
-- **Menu Management** - Add/edit menu items (placeholder)
-- **Settings** - Configure shop, delivery areas, hours (placeholder)
+- **Analytics** - Full analytics dashboard with charts for sales tracking and popular items
+- **Menu Management** - Complete menu editor with drag-and-drop sorting
+- **Settings** - Comprehensive shop configuration (delivery areas, hours, discounts, printer)
 - **Responsive Design** - Works on desktop, tablet, and mobile
 
 **Technologies**: React 18, TypeScript, Vite, Tailwind CSS, TanStack Query, React Router, Lucide Icons
