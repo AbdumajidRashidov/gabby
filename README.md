@@ -14,7 +14,7 @@ A production-ready AI voice agent system for UK pizza shops that handles incomin
 ### Voice Agent System
 - **AI Voice Agent**: Natural conversation using Google Gemini 2.5 Flash
 - **British English**: Deepgram STT and Cartesia TTS with UK voices
-- **Phone Integration**: Twilio SIP trunking for real phone calls
+- **Phone Integration**: Telnyx SIP trunking for real phone calls
 - **Address Validation**: UK postcode validation and delivery area checking
 - **Order Management**: Complete order lifecycle tracking
 - **Kitchen Integration**: ESC/POS printer support for order tickets
