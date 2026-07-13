@@ -71,7 +71,6 @@ export interface IShop extends Document {
     estimatedDeliveryTime: number;
     estimatedCollectionTime: number;
     acceptingOrders: boolean;
-    language?: 'en' | 'uz';  // Voice agent language: en (English) or uz (Uzbek)
   };
   apiKey: string;
   createdAt: Date;
@@ -91,10 +90,10 @@ const shopSchema = new Schema<IShop>(
       unique: true,
       validate: {
         validator: function(v: string) {
-          // UK phone: +44XXXXXXXXXX or Uzbek phone: +998XXXXXXXXX
-          return /^\+44\d{10}$/.test(v) || /^\+998\d{9}$/.test(v);
+          // UK phone: +44XXXXXXXXXX
+          return /^\+44\d{10}$/.test(v);
         },
-        message: (props: any) => `${props.value} is not a valid UK (+44) or Uzbek (+998) phone number!`
+        message: (props: any) => `${props.value} is not a valid UK (+44) phone number!`
       }
     },
     email: {
@@ -108,10 +107,10 @@ const shopSchema = new Schema<IShop>(
       required: true,
       validate: {
         validator: function(v: string) {
-          // UK phone: +44XXXXXXXXXX or Uzbek phone: +998XXXXXXXXX
-          return /^\+44\d{10}$/.test(v) || /^\+998\d{9}$/.test(v);
+          // UK phone: +44XXXXXXXXXX
+          return /^\+44\d{10}$/.test(v);
         },
-        message: (props: any) => `${props.value} is not a valid UK (+44) or Uzbek (+998) phone number!`
+        message: (props: any) => `${props.value} is not a valid UK (+44) phone number!`
       }
     },
     menu: {
@@ -209,11 +208,6 @@ const shopSchema = new Schema<IShop>(
       acceptingOrders: {
         type: Boolean,
         default: true,
-      },
-      language: {
-        type: String,
-        enum: ['en', 'uz'],
-        default: 'en',  // Default to English
       },
     },
     apiKey: {

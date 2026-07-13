@@ -58,7 +58,7 @@ router.post('/telnyx/voice', async (req: Request, res: Response): Promise<void> 
         await voiceProvider.speak({
           callControlId,
           text: `Thank you for calling ${shop.name}. We are not currently taking orders. Please try again later.`,
-          language: shop.settings.language === 'uz' ? 'ru-RU' : 'en-GB',
+          language: 'en-GB',
         });
 
         setTimeout(async () => {
@@ -84,7 +84,6 @@ router.post('/telnyx/voice', async (req: Request, res: Response): Promise<void> 
             shopId: (shop._id as any).toString(),
             callSid: callControlId,
             customerPhone: from,
-            language: shop.settings.language || 'en',
           }),
         });
 

@@ -55,9 +55,9 @@ const discountSchema = z.object({
 
 const createShopSchema = z.object({
   name: z.string().min(1, 'Shop name is required'),
-  phone: z.string().regex(/^\+44\d{10}$|^\+998\d{9}$/, 'Phone must be UK (+44) or Uzbek (+998) format'),
+  phone: z.string().regex(/^\+44\d{10}$/, 'Phone must be UK (+44) format'),
   email: z.string().email('Invalid email address'),
-  ownerMobile: z.string().regex(/^\+44\d{10}$|^\+998\d{9}$/, 'Owner mobile must be UK (+44) or Uzbek (+998) format'),
+  ownerMobile: z.string().regex(/^\+44\d{10}$/, 'Owner mobile must be UK (+44) format'),
   menu: z.array(menuItemSchema).optional(),
   deliveryAreas: z.array(z.string()).optional(),
   discounts: z.array(discountSchema).optional(),
@@ -67,16 +67,15 @@ const createShopSchema = z.object({
       deliveryFee: z.number().min(0, 'Delivery fee must be positive').optional(),
       estimatedDeliveryTime: z.number().min(1, 'Delivery time must be at least 1 minute').optional(),
       estimatedCollectionTime: z.number().min(1, 'Collection time must be at least 1 minute').optional(),
-      language: z.enum(['en', 'uz'], { errorMap: () => ({ message: 'Language must be either "en" (English) or "uz" (Uzbek)' }) }).optional(),
     })
     .optional(),
 });
 
 const updateShopSchema = z.object({
   name: z.string().min(1, 'Shop name is required').optional(),
-  phone: z.string().regex(/^\+44\d{10}$|^\+998\d{9}$/, 'Phone must be UK (+44) or Uzbek (+998) format').optional(),
+  phone: z.string().regex(/^\+44\d{10}$/, 'Phone must be UK (+44) format').optional(),
   email: z.string().email('Invalid email address').optional(),
-  ownerMobile: z.string().regex(/^\+44\d{10}$|^\+998\d{9}$/, 'Owner mobile must be UK (+44) or Uzbek (+998) format').optional(),
+  ownerMobile: z.string().regex(/^\+44\d{10}$/, 'Owner mobile must be UK (+44) format').optional(),
   menu: z.array(menuItemSchema).optional(),
   deliveryAreas: z.array(z.string()).optional(),
   discounts: z.array(discountSchema).optional(),
@@ -97,7 +96,6 @@ const updateShopSchema = z.object({
       estimatedDeliveryTime: z.number().min(1, 'Delivery time must be at least 1 minute').optional(),
       estimatedCollectionTime: z.number().min(1, 'Collection time must be at least 1 minute').optional(),
       acceptingOrders: z.boolean().optional(),
-      language: z.enum(['en', 'uz'], { errorMap: () => ({ message: 'Language must be either "en" (English) or "uz" (Uzbek)' }) }).optional(),
     })
     .optional(),
 });
