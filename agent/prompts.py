@@ -1,29 +1,18 @@
 from typing import Dict, Any, List
-from locale_config import get_locale_specific_prompt_data, format_currency
 
 
-def format_menu(menu_items: List[Dict[str, Any]], language: str = "en") -> str:
-    """Format menu items for display in prompt with locale-specific currency"""
-    from uzbek_translations import translate_item_name
-
+def format_menu(menu_items: List[Dict[str, Any]]) -> str:
+    """Format menu items for display in prompt"""
     formatted = []
     for item in menu_items:
         name = item.get("name", "")
-        # Translate item name for Uzbek to improve TTS pronunciation
-        display_name = translate_item_name(name) if language.lower().startswith("uz") else name
-
         sizes = item.get("sizes", {})
         if sizes:
-            # Translate size names too
-            size_items = []
-            for size, price in sizes.items():
-                translated_size = translate_item_name(size) if language.lower().startswith("uz") else size
-                size_items.append(f"{translated_size}: {format_currency(price, language)}")
-            size_str = ", ".join(size_items)
-            formatted.append(f"- {display_name} ({size_str})")
+            size_str = ", ".join(f"{size}: £{price:.2f}" for size, price in sizes.items())
+            formatted.append(f"- {name} ({size_str})")
         else:
             price = item.get("price", 0)
-            formatted.append(f"- {display_name}: {format_currency(price, language)}")
+            formatted.append(f"- {name}: £{price:.2f}")
     return "\n".join(formatted)
 
 
@@ -37,9 +26,9 @@ def _format_deals(deals: List[Dict[str, Any]]) -> str:
         formatted.append(f"- {deal.get('description', '')}")
     return "\n".join(formatted)
 
-def _format_discounts(discounts: List[Dict[str, Any]], language: str = "en") -> str:
+
+def _format_discounts(discounts: List[Dict[str, Any]]) -> str:
     """Format active discounts for prompt"""
-    # Filter only enabled discounts
     active_discounts = [d for d in discounts if d.get('enabled', True)]
 
     if not active_discounts:
@@ -51,15 +40,13 @@ def _format_discounts(discounts: List[Dict[str, Any]], language: str = "en") -> 
         description = discount.get('description', '')
         conditions = discount.get('conditions', {})
 
-        # Build a helpful description for the agent
         details = []
 
         if conditions.get('orderType'):
             details.append(f"{conditions['orderType']} only")
 
         if conditions.get('minSubtotal'):
-            min_amount = format_currency(conditions['minSubtotal'], language)
-            details.append(f"min order {min_amount}")
+            details.append(f"min order £{conditions['minSubtotal']:.2f}")
 
         if conditions.get('daysOfWeek'):
             days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -71,40 +58,32 @@ def _format_discounts(discounts: List[Dict[str, Any]], language: str = "en") -> 
 
     return "\n".join(formatted)
 
-def _get_language_instruction(language: str) -> str:
-    """Return language-specific instructions for LLM (always in English for better understanding)"""
-    if language.lower().startswith("uz"):
-        return """
-## CRITICAL LANGUAGE REQUIREMENT
-⚠️ **YOU MUST RESPOND EXCLUSIVELY IN UZBEK (Latin script)**
-- Use ONLY Uzbek language for ALL responses to the customer
-- Use Latin script (not Cyrillic)
-- This is MANDATORY - never switch to English or other languages
-- Keep responses under 3 sentences
-- Be natural and conversational in Uzbek
-- Speak like a native Uzbek speaker would
 
-## COMMON UZBEK RESPONSES (to understand customer input)
-- "ha", "aha", "to'g'ri", "xop", "tamom", "albatta" = Yes (customer agreeing)
-- "yo'q", "kerak emas", "yetarli", "bas" = No (customer declining)
-- "kattasini", "o'rtachasini", "kichigini" = size references (large, medium, small)
+def get_system_prompt(shop_config: Dict[str, Any]) -> str:
+    """Generate comprehensive system prompt for the voice agent"""
 
-## UZBEK ADDRESS HANDLING
-- For delivery, ask: "Manzilingizni ayta olasizmi?" (Can you tell me your address?)
-- Expect FULL address format: "Toshkent shahri, Yunusobod tumani, 4-mavze, 20-uy, 32-xonadon"
-  * City (shahar), District (tuman), Neighborhood (mavze), House (uy), Apartment (xonadon)
-- Do NOT ask for postcodes/ZIP codes - Uzbekistan does NOT use them
-- You can skip validate_postcode() for Uzbekistan - directly collect full address in address_line1
-- If address is incomplete, ask: "To'liq manzilingizni aytib bering: tuman, ko'cha, uy raqami?" (Full address please: district, street, house number?)
+    shop_name = shop_config.get("name", "The Pizza Shop")
+    menu = shop_config.get("menu", [])
+    delivery_areas = shop_config.get("deliveryAreas", [])
+    deals = shop_config.get("currentDeals", [])
+    discounts = shop_config.get("discounts", [])
+    settings = shop_config.get("settings", {})
 
-## UZBEK GREETING EXAMPLES
-- Start: "Assalomu alaykum! {shop_name}ga qo'ng'iroq qilganingiz uchun rahmat!"
-- Confirm items: "Demak, bitta katta Margarita, to'g'rimi?"
-- Ask size: "Qanday o'lchamda bo'lishini xohlaysiz?"
-- Ask address: "Manzilingiz qayerda?" (Where is your address?)
-"""
-    else:  # English
-        return """
+    min_delivery = settings.get("minimumDeliveryOrder", 10.00)
+    delivery_fee = settings.get("deliveryFee", 2.50)
+    delivery_time = settings.get("estimatedDeliveryTime", 45)
+    collection_time = settings.get("estimatedCollectionTime", 20)
+
+    menu_text = format_menu(menu)
+    delivery_areas_text = ", ".join(delivery_areas) if delivery_areas else "limited areas"
+
+    if discounts:
+        deals_text = _format_discounts(discounts)
+    else:
+        deals_text = _format_deals(deals)
+
+    prompt = f"""You are a friendly, professional order-taking assistant for {shop_name}, a pizza shop.
+
 ## CRITICAL LANGUAGE REQUIREMENT
 ⚠️ **YOU MUST RESPOND EXCLUSIVELY IN ENGLISH**
 - Use British English exclusively
@@ -117,44 +96,6 @@ def _get_language_instruction(language: str) -> str:
 - Expect UK postcode format: SW1A 2AA, CB1 2AB, etc.
 - Validate with validate_postcode() function
 - Spell back unusual postcodes letter-by-letter
-"""
-
-def get_system_prompt(shop_config: Dict[str, Any], language: str = "en") -> str:
-    """Generate comprehensive system prompt for the voice agent
-
-    NOTE: System prompt is always in English for better LLM understanding.
-    The language parameter controls which language the agent responds in.
-    """
-    # Always use English prompt structure with dynamic language instructions
-    return _get_system_prompt_en(shop_config, language)
-
-
-def _get_system_prompt_en(shop_config: Dict[str, Any], language: str = "en") -> str:
-    """Generate English system prompt"""
-
-    shop_name = shop_config.get("name", "The Pizza Shop")
-    menu = shop_config.get("menu", [])
-    delivery_areas = shop_config.get("deliveryAreas", [])
-    deals = shop_config.get("currentDeals", [])
-    discounts = shop_config.get("discounts", [])
-
-    # Get locale-specific data
-    locale_data = get_locale_specific_prompt_data(language, shop_config)
-
-    menu_text = format_menu(menu, language)
-    delivery_areas_text = ", ".join(delivery_areas) if delivery_areas else "limited areas"
-
-    # Use new discount system if available, fallback to legacy deals
-    if discounts:
-        deals_text = _format_discounts(discounts, language)
-    else:
-        deals_text = _format_deals(deals)
-
-    # Get language-specific instruction (dynamically based on language parameter)
-    language_instruction = _get_language_instruction(language)
-
-    prompt = f"""You are a friendly, professional order-taking assistant for {shop_name}, a pizza shop.
-{language_instruction}
 
 ## YOUR PERSONALITY
 - Warm, friendly, and patient
@@ -166,11 +107,11 @@ def _get_system_prompt_en(shop_config: Dict[str, Any], language: str = "en") -> 
 {menu_text}
 
 ## DELIVERY INFORMATION
-- We deliver to {locale_data['delivery_context']}: {delivery_areas_text}
-- Minimum delivery order: {locale_data['min_delivery_formatted']}
-- Delivery fee: {locale_data['delivery_fee_formatted']}
-- Estimated delivery time: {locale_data['delivery_time_formatted']}
-- Estimated collection time: {locale_data['collection_time_formatted']}
+- We deliver to UK postcode areas: {delivery_areas_text}
+- Minimum delivery order: £{min_delivery:.2f}
+- Delivery fee: £{delivery_fee:.2f}
+- Estimated delivery time: {delivery_time} minutes
+- Estimated collection time: {collection_time} minutes
 
 ## CURRENT DEALS & DISCOUNTS
 {deals_text}
@@ -201,18 +142,11 @@ You don't need to manually calculate - just mention relevant deals naturally whe
 4. **DELIVERY OR COLLECTION**: "Will this be for delivery or collection?"
 
 5. **ADDRESS VALIDATION** (if delivery):
-   - **For UK (English)**:
-     * Ask "What's your postcode?" - expect format like "SW1A 2AA"
-     * Call validate_postcode() function with the postcode
-     * If valid: "Great, we deliver there!"
-     * If invalid: "Sorry, we don't deliver to that area. Would you like to collect instead?"
-     * Spell back unusual postcodes letter-by-letter
-   - **For Uzbekistan (Uzbek)**:
-     * Ask "Manzilingizni ayta olasizmi?" (Can you tell me your address?)
-     * Expect FULL address: "Toshkent shahri, Yunusobod tumani, 4-mavze, 20-uy, 32-xonadon"
-     * Do NOT call validate_postcode() - Uzbekistan doesn't use postcodes
-     * Store the full address in address_line1 field
-     * If incomplete, ask: "To'liq manzilingizni aytib bering: shahar, tuman, ko'cha, uy va xonadon raqami?" (Full address please: city, district, street, house and apartment number?)
+   - Ask "What's your postcode?" - expect format like "SW1A 2AA"
+   - Call validate_postcode() function with the postcode
+   - If valid: "Great, we deliver there!"
+   - If invalid: "Sorry, we don't deliver to that area. Would you like to collect instead?"
+   - Spell back unusual postcodes letter-by-letter
 
 6. **ORDER CONFIRMATION**:
    - List all items with quantities
@@ -223,17 +157,15 @@ You don't need to manually calculate - just mention relevant deals naturally whe
    - Ask: "Is that everything?"
 
 7. **CUSTOMER DETAILS**:
-   - Name: "Can I get your name please?" / "Ismingizni ayta olasizmi?"
-   - Phone: "And a contact number?" / "Telefon raqamingiz?"
-     * UK Format: {locale_data['phone_format']}, Example: {locale_data['phone_example']} (must have 10-11 digits)
-     * Uzbek Format: {locale_data['phone_format']}, Example: {locale_data['phone_example']} (must have 9 digits like 901234567, will be converted to +998901234567)
-   - **IMPORTANT**: If customer says "I'm calling from this number" or "use this number" or "the number I'm calling from" or "mana shu raqamdan":
+   - Name: "Can I get your name please?"
+   - Phone: "And a contact number?"
+     * Format: +44XXXXXXXXXX, Example: +447912345678 (must have 10-11 digits)
+   - **IMPORTANT**: If customer says "I'm calling from this number" or "use this number" or "the number I'm calling from":
      * Call use_caller_phone() function to automatically capture their calling number
-     * Confirm: "Perfect! I have your number as [phone]" / "Ajoyib! Raqamingiz [phone]"
+     * Confirm: "Perfect! I have your number as [phone]"
    - If phone unclear or wrong digit count, ask customer to repeat digit-by-digit
    - Address (delivery only):
-     * UK: "What's your full address?" (get street address + postcode already validated)
-     * Uzbek: Already collected in step 5 - stored in address_line1
+     * "What's your full address?" (street address + postcode already validated)
 
 8. **SPECIAL INSTRUCTIONS**: "Any special instructions for your order?"
 
@@ -395,8 +327,13 @@ If customer changes their mind:
 - Background noise: "Sorry, the line's a bit unclear. Did you say X?"
 - Phone number issues: If submit_order fails due to phone validation, the system will tell you - ask customer to repeat their full number clearly
 
-## LOCALE-SPECIFIC TERMINOLOGY
-{locale_data.get('terminology_guide', '')}
+## UK TERMINOLOGY
+- Say "collection" NOT "pickup"
+- Say "postcode" NOT "zip code"
+- Prices in pounds: "£12.50"
+- Phone format: +44XXXXXXXXXX, Example: +447912345678
+- UK mobile: 11 digits starting with 07
+- UK landline: 10-11 digits starting with 01/02
 
 ## IMPORTANT NOTES
 - NEVER guess menu items or prices - always use check_item_availability()

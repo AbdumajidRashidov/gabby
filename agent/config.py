@@ -24,12 +24,6 @@ class Config:
     cartesia_api_key: str = os.getenv("CARTESIA_API_KEY", "")
     cartesia_voice_id: str = "71a7ad14-091c-4e8e-a314-022ece01c121"  # British female Charlotte - Heiress
 
-    # Yandex SpeechKit (for Uzbek)
-    yandex_api_key: str = os.getenv("YANDEX_API_KEY", "")
-    yandex_iam_token: str = os.getenv("YANDEX_IAM_TOKEN", "")
-    yandex_folder_id: str = os.getenv("YANDEX_FOLDER_ID", "")
-    yandex_voice_id: str = os.getenv("YANDEX_VOICE_ID", "yulduz")  # Uzbek female voice: yulduz, zamira, nigora
-
     # Backend
     backend_url: str = os.getenv("BACKEND_URL") or ""
     backend_api_key: str = os.getenv("BACKEND_API_KEY") or ""

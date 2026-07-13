@@ -6,12 +6,11 @@ from pydantic import Field
 from livekit.agents import JobContext
 from livekit.agents.llm import function_tool
 from livekit.agents.voice import Agent, AgentSession, RunContext
-from livekit.plugins import google
+from livekit.plugins import google, deepgram, cartesia, silero
 
 from config import config
 from prompts import get_system_prompt
 from state_manager import OrderStateManager
-from agent_providers import create_stt_provider, create_tts_provider, create_vad_provider
 from tools import (
     validate_postcode_impl,
     check_item_availability_impl,
@@ -28,29 +27,31 @@ logger = structlog.get_logger()
 class PizzaOrderAgent(Agent):
     """Voice agent for taking pizza orders"""
 
-    def __init__(self, shop_config: dict, state_manager: OrderStateManager, language: str = "en", caller_phone: str = None):
+    def __init__(self, shop_config: dict, state_manager: OrderStateManager, caller_phone: str = None):
         self.shop_config = shop_config
         self.state_manager = state_manager
-        self.language = language
         self.caller_phone = caller_phone  # Phone number customer is calling from
         self.http_session = None  # Will be created when needed
 
-        logger.info("initializing_agent", language=language, shop_name=shop_config.get("name"), caller_phone=caller_phone)
-
-        # Create language-specific providers
-        stt_provider = create_stt_provider(language)
-        tts_provider = create_tts_provider(language)
-        vad_provider = create_vad_provider()
+        logger.info("initializing_agent", shop_name=shop_config.get("name"), caller_phone=caller_phone)
 
         super().__init__(
-            instructions=get_system_prompt(shop_config, language),
-            stt=stt_provider,
+            instructions=get_system_prompt(shop_config),
+            stt=deepgram.STT(
+                api_key=config.deepgram_api_key,
+                model=config.deepgram_model,
+                language=config.deepgram_language,
+            ),
             llm=google.LLM(
                 model=config.gemini_model,
                 api_key=config.gemini_api_key,
             ),
-            tts=tts_provider,
-            vad=vad_provider
+            tts=cartesia.TTS(
+                api_key=config.cartesia_api_key,
+                voice=config.cartesia_voice_id,
+                language="en",
+            ),
+            vad=silero.VAD.load(),
         )
 
     async def _get_http_session(self) -> aiohttp.ClientSession:
@@ -69,27 +70,20 @@ class PizzaOrderAgent(Agent):
         """Validate delivery address/postcode to check if we deliver to that area.
 
         Args:
-            postcode: The postcode (UK: SW1A 2AA) or district name (Uzbek: Chilonzor, Yashnobod)
+            postcode: The UK postcode (e.g. SW1A 2AA)
         """
-        from locale_config import format_currency
-
         session = await self._get_http_session()
         result = await validate_postcode_impl(
             {"postcode": postcode},
             self.shop_config,
             self.state_manager,
             session,
-            language=self.language
         )
 
         # Return the result for the LLM to use
         message = result.get("message", "")
         if result.get("valid"):
-            delivery_fee_formatted = format_currency(result.get('deliveryFee', 2.50), self.language)
-            if self.language.lower().startswith("uz"):
-                message = f"Ajoyib! {postcode}ga yetkazib beramiz. Yetkazib berish to'lovi: {delivery_fee_formatted}"
-            else:
-                message = f"Great! We deliver to {postcode}. The delivery fee is {delivery_fee_formatted}."
+            message = f"Great! We deliver to {postcode}. The delivery fee is £{result.get('deliveryFee', 2.50):.2f}."
 
         return message
 
@@ -112,10 +106,8 @@ class PizzaOrderAgent(Agent):
             self.shop_config,
             self.state_manager,
             session,
-            language=self.language
         )
 
-        # Message is already translated in the implementation
         return result.get("message", "")
 
     @function_tool()
@@ -135,54 +127,28 @@ class PizzaOrderAgent(Agent):
             self.shop_config,
             self.state_manager,
             session,
-            language=self.language
         )
 
-        from locale_config import format_currency
-        from uzbek_translations import translate_menu_items, translate_item_name
-
         total = result.get("total", 0)
-        total_formatted = format_currency(total, self.language)
 
-        # Translate menu items for Uzbek
-        display_items = translate_menu_items(items, self.language)
-
-        # Build item list for message
         item_descriptions = []
-        for item in display_items:
+        for item in items:
             name = item.get("name", "")
             quantity = item.get("quantity", 1)
             size = item.get("size")
 
             if size:
-                # Translate size as well
-                if self.language.lower().startswith("uz"):
-                    size_uz = translate_item_name(size)
-                    item_descriptions.append(f"{quantity} ta {size_uz} {name}")
-                else:
-                    item_descriptions.append(f"{quantity} {size} {name}")
+                item_descriptions.append(f"{quantity} {size} {name}")
             else:
-                item_descriptions.append(f"{quantity} ta {name}" if self.language.lower().startswith("uz") else f"{quantity} {name}")
+                item_descriptions.append(f"{quantity} {name}")
 
         items_text = ", ".join(item_descriptions)
 
-        # Language-specific messages
-        if self.language.lower().startswith("uz"):
-            message = f"Demak, {items_text}. Umumiy summa {total_formatted}"
-            if result.get("discount", 0) > 0:
-                discount_formatted = format_currency(result['discount'], self.language)
-                message += f" (chegirma: {discount_formatted})"
-            if result.get("deliveryFee", 0) > 0:
-                delivery_formatted = format_currency(result['deliveryFee'], self.language)
-                message += f" va yetkazib berish: {delivery_formatted}"
-        else:
-            message = f"So that's {items_text}. Your total comes to {total_formatted}"
-            if result.get("discount", 0) > 0:
-                discount_formatted = format_currency(result['discount'], self.language)
-                message += f" (including a {discount_formatted} discount)"
-            if result.get("deliveryFee", 0) > 0:
-                delivery_formatted = format_currency(result['deliveryFee'], self.language)
-                message += f" plus {delivery_formatted} delivery"
+        message = f"So that's {items_text}. Your total comes to £{total:.2f}"
+        if result.get("discount", 0) > 0:
+            message += f" (including a £{result['discount']:.2f} discount)"
+        if result.get("deliveryFee", 0) > 0:
+            message += f" plus £{result['deliveryFee']:.2f} delivery"
 
         return message
 
@@ -195,8 +161,8 @@ class PizzaOrderAgent(Agent):
         order_type: Annotated[str, Field(description="MUST be EXACTLY 'delivery' or 'collection' (NOT 'pickup')")],
         items: list,
         total: float,
-        postcode: Annotated[Optional[str], Field(default=None, description="Delivery postcode (REQUIRED for UK delivery orders, OPTIONAL for Uzbek delivery - leave empty if Uzbek)")] = None,
-        address_line1: Annotated[Optional[str], Field(default=None, description="Delivery address line 1 (REQUIRED for Uzbek delivery - full address including district/street/house, OPTIONAL for UK)")] = None,
+        postcode: Annotated[Optional[str], Field(default=None, description="Delivery postcode (REQUIRED for delivery orders)")] = None,
+        address_line1: Annotated[Optional[str], Field(default=None, description="Delivery address line 1 (optional)")] = None,
         city: Annotated[Optional[str], Field(default=None, description="Delivery city (optional)")] = None,
         special_instructions: Annotated[Optional[str], Field(default=None, description="Any special instructions for the order (optional)")] = None,
     ) -> str:
@@ -207,9 +173,9 @@ class PizzaOrderAgent(Agent):
             customer_phone: Customer's phone number
             order_type: MUST be EXACTLY 'delivery' or 'collection' (use 'collection' for pickup/takeaway, NOT 'pickup')
             items: List of order items (each item should be an object with name, size, quantity, price)
-            total: Total order amount in GBP/UZS
-            postcode: Delivery postcode (REQUIRED for UK, leave empty for Uzbekistan)
-            address_line1: Delivery address (REQUIRED for Uzbekistan with full address, optional for UK)
+            total: Total order amount in GBP
+            postcode: Delivery postcode (REQUIRED for delivery orders)
+            address_line1: Delivery address line 1 (optional)
             city: Delivery city (optional)
             special_instructions: Any special instructions for the order (optional)
         """
@@ -231,7 +197,6 @@ class PizzaOrderAgent(Agent):
             self.shop_config,
             self.state_manager,
             session,
-            self.language  # Pass language for validation messages
         )
 
         message = result.get("message", "")
@@ -289,7 +254,6 @@ class PizzaOrderAgent(Agent):
             self.shop_config,
             self.state_manager,
             session,
-            language=self.language
         )
 
         message = result.get("message", "")
@@ -320,7 +284,6 @@ class PizzaOrderAgent(Agent):
             self.shop_config,
             self.state_manager,
             session,
-            language=self.language
         )
 
         message = result.get("message", "")
@@ -347,7 +310,7 @@ class PizzaOrderAgent(Agent):
             from tools import format_phone_for_display
 
             # Display in local format for user
-            display_phone = format_phone_for_display(self.caller_phone, self.language)
+            display_phone = format_phone_for_display(self.caller_phone)
             return f"Perfect! I have your number as {display_phone}."
         else:
             logger.warning("caller_phone_not_available")
@@ -370,7 +333,6 @@ class PizzaOrderAgent(Agent):
             self.shop_config,
             self.state_manager,
             session,
-            language=self.language
         )
 
         message = result.get("message", "Let me transfer you to one of our team members.")
@@ -474,10 +436,6 @@ async def entrypoint(ctx: JobContext):
                 "settings": {}
             }
 
-    # Extract language from shop configuration
-    language = shop_config.get("settings", {}).get("language", "en")
-    logger.info("shop_language_detected", language=language, shop_name=shop_config.get("name"))
-
     # Initialize state manager
     state_manager = OrderStateManager(config.redis_url, shop_id)
     state_manager.initialize(call_sid)
@@ -487,11 +445,10 @@ async def entrypoint(ctx: JobContext):
         # Create agent session
         agent_session = AgentSession()
 
-        # Create and start the pizza agent with language support
+        # Create and start the pizza agent
         pizza_agent = PizzaOrderAgent(
             shop_config=shop_config,
             state_manager=state_manager,
-            language=language,
             caller_phone=caller_phone
         )
 
