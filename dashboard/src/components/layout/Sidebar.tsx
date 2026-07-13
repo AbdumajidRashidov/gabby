@@ -3,29 +3,24 @@ import { Home, ShoppingBag, Store, UtensilsCrossed, BarChart3, Phone, Settings a
 import { useAuth } from '@/contexts/AuthContext';
 import { useSidebar } from '@/contexts/SidebarContext';
 import { useShop } from '@/hooks/useShops';
-import { useTranslation } from '@/hooks/useTranslation';
 
-const getNavItems = (t: (key: string) => string) => [
-  { path: '/', label: t('nav.dashboard'), icon: Home },
-  { path: '/orders', label: t('nav.orders'), icon: ShoppingBag },
+const NAV_ITEMS = [
+  { path: '/', label: 'Dashboard', icon: Home },
+  { path: '/orders', label: 'Orders', icon: ShoppingBag },
   { path: '/shops', label: 'Shops', icon: Store, adminOnly: true },
-  { path: '/menu', label: t('nav.menu'), icon: UtensilsCrossed },
-  { path: '/analytics', label: t('nav.analytics'), icon: BarChart3 },
-  { path: '/call-logs', label: t('nav.callLogs'), icon: Phone },
-  { path: '/settings', label: t('nav.settings'), icon: SettingsIcon },
+  { path: '/menu', label: 'Menu', icon: UtensilsCrossed },
+  { path: '/analytics', label: 'Analytics', icon: BarChart3 },
+  { path: '/call-logs', label: 'Call Logs', icon: Phone },
+  { path: '/settings', label: 'Settings', icon: SettingsIcon },
 ];
 
 export function Sidebar() {
   const location = useLocation();
   const { isSuperAdmin, isShopOwner, user, logout } = useAuth();
   const { isCollapsed, toggleSidebar } = useSidebar();
-  const { t } = useTranslation();
 
   // Fetch shop data if user is a shop owner
   const { data: shop } = useShop(user?.shopId || '');
-
-  // Get nav items with translations
-  const navItems = getNavItems(t);
 
   // Determine the title to display
   const getTitle = () => {
@@ -88,7 +83,7 @@ export function Sidebar() {
 
       {/* Navigation */}
       <nav className="flex-1 px-4 space-y-1 overflow-y-auto">
-        {navItems
+        {NAV_ITEMS
           .filter((item) => !item.adminOnly || isSuperAdmin)
           .map((item) => {
             const Icon = item.icon;
@@ -124,7 +119,7 @@ export function Sidebar() {
           title={isCollapsed ? 'Logout' : undefined}
         >
           <LogOut className="w-5 h-5 flex-shrink-0" />
-          {!isCollapsed && <span className="font-medium whitespace-nowrap">{t('nav.logout')}</span>}
+          {!isCollapsed && <span className="font-medium whitespace-nowrap">Logout</span>}
         </button>
       </div>
     </div>

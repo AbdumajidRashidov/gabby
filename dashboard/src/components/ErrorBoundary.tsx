@@ -1,6 +1,5 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
-import { getCurrentLanguage, t } from '@/utils/i18n';
 
 interface Props {
   children: ReactNode;
@@ -59,9 +58,6 @@ class ErrorBoundary extends Component<Props, State> {
         return this.props.fallback;
       }
 
-      // Get current language for translations
-      const language = getCurrentLanguage();
-
       // Default error UI
       return (
         <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
@@ -71,11 +67,11 @@ class ErrorBoundary extends Component<Props, State> {
             </div>
 
             <h1 className="text-2xl font-bold text-gray-900 text-center mb-2">
-              {t('error.somethingWrong', language)}
+              Something went wrong
             </h1>
 
             <p className="text-gray-600 text-center mb-6">
-              {t('error.sorryMessage', language)}
+              We're sorry, but something unexpected happened. Please try refreshing the page.
             </p>
 
             {import.meta.env.DEV && this.state.error && (
@@ -96,14 +92,14 @@ class ErrorBoundary extends Component<Props, State> {
                 onClick={this.handleReset}
                 className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
               >
-                {t('error.tryAgain', language)}
+                Try Again
               </button>
               <button
                 onClick={() => window.location.reload()}
                 className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors flex items-center gap-2"
               >
                 <RefreshCw className="w-4 h-4" />
-                {t('error.refreshPage', language)}
+                Refresh Page
               </button>
             </div>
           </div>

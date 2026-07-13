@@ -1,6 +1,5 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw, XCircle } from 'lucide-react';
-import { useTranslation } from '@/hooks/useTranslation';
 
 interface ErrorStateProps {
   title?: string;
@@ -17,10 +16,8 @@ export function ErrorState({
   variant = 'error',
   className = '',
 }: ErrorStateProps) {
-  const { t } = useTranslation();
-
-  const displayTitle = title || t('error.somethingWrong');
-  const displayMessage = message || t('error.errorOccurred');
+  const displayTitle = title || 'Something went wrong';
+  const displayMessage = message || 'An error occurred while loading the data. Please try again.';
   const Icon = variant === 'error' ? XCircle : AlertTriangle;
   const iconColor = variant === 'error' ? 'text-red-600' : 'text-yellow-600';
   const bgColor = variant === 'error' ? 'bg-red-100' : 'bg-yellow-100';
@@ -38,7 +35,7 @@ export function ErrorState({
           className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors flex items-center gap-2"
         >
           <RefreshCw className="w-4 h-4" />
-          {t('error.tryAgain')}
+          Try Again
         </button>
       )}
     </div>
@@ -51,13 +48,12 @@ interface PageErrorProps {
 }
 
 export function PageError({ error, onRetry }: PageErrorProps) {
-  const { t } = useTranslation();
-  const message = error instanceof Error ? error.message : error || t('error.unexpectedError');
+  const message = error instanceof Error ? error.message : error || 'An unexpected error occurred';
 
   return (
     <div className="min-h-[400px] flex items-center justify-center">
       <ErrorState
-        title={t('error.failedToLoad')}
+        title="Failed to load page"
         message={message}
         onRetry={onRetry}
       />

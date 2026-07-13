@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Plus, Trash2, Edit2, Check, X, Tag, Percent, DollarSign, Gift } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { useTranslation } from '@/hooks/useTranslation';
 
 interface Discount {
   id: string;
@@ -32,23 +31,21 @@ interface DiscountManagerProps {
 }
 
 export function DiscountManager({ discounts, onChange, language }: DiscountManagerProps) {
-  const { t } = useTranslation();
-
   const DAYS_OF_WEEK = [
-    { value: 0, label: t('discounts.sunday') },
-    { value: 1, label: t('discounts.monday') },
-    { value: 2, label: t('discounts.tuesday') },
-    { value: 3, label: t('discounts.wednesday') },
-    { value: 4, label: t('discounts.thursday') },
-    { value: 5, label: t('discounts.friday') },
-    { value: 6, label: t('discounts.saturday') },
+    { value: 0, label: 'Sunday' },
+    { value: 1, label: 'Monday' },
+    { value: 2, label: 'Tuesday' },
+    { value: 3, label: 'Wednesday' },
+    { value: 4, label: 'Thursday' },
+    { value: 5, label: 'Friday' },
+    { value: 6, label: 'Saturday' },
   ];
 
   const CATEGORIES = [
-    { value: 'pizza', label: t('menu.pizza') },
-    { value: 'sides', label: t('menu.sides') },
-    { value: 'drinks', label: t('menu.drinks') },
-    { value: 'desserts', label: t('menu.desserts') },
+    { value: 'pizza', label: 'Pizza' },
+    { value: 'sides', label: 'Sides' },
+    { value: 'drinks', label: 'Drinks' },
+    { value: 'desserts', label: 'Desserts' },
   ];
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -62,7 +59,7 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
 
   const handleAdd = () => {
     if (!formData.name || !formData.description || formData.value === undefined) {
-      toast.error(t('discounts.fillRequired'));
+      toast.error('Please fill in all required fields');
       return;
     }
 
@@ -80,7 +77,7 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
     onChange([...discounts, newDiscount]);
     setFormData({ type: 'percentage', enabled: true, conditions: {} });
     setShowAddForm(false);
-    toast.success(t('discounts.addedSuccess'));
+    toast.success('Discount added successfully');
   };
 
   const handleEdit = (discount: Discount) => {
@@ -90,7 +87,7 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
 
   const handleUpdate = () => {
     if (!formData.name || !formData.description || formData.value === undefined) {
-      toast.error(t('discounts.fillRequired'));
+      toast.error('Please fill in all required fields');
       return;
     }
 
@@ -106,13 +103,13 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
     );
     setEditingId(null);
     setFormData({ type: 'percentage', enabled: true, conditions: {} });
-    toast.success(t('discounts.updatedSuccess'));
+    toast.success('Discount updated successfully');
   };
 
   const handleDelete = (id: string) => {
-    if (confirm(t('discounts.deleteConfirm'))) {
+    if (confirm('Are you sure you want to delete this discount?')) {
       onChange(discounts.filter((d) => d.id !== id));
-      toast.success(t('discounts.deletedSuccess'));
+      toast.success('Discount deleted successfully');
     }
   };
 
@@ -145,20 +142,20 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
     let summary = '';
 
     if (discount.type === 'percentage') {
-      summary = `${discount.value}% ${t('discounts.off')}`;
+      summary = `${discount.value}% off`;
     } else if (discount.type === 'fixed_amount') {
-      summary = `${currencySymbol}${discount.value} ${t('discounts.off')}`;
+      summary = `${currencySymbol}${discount.value} off`;
     } else if (discount.type === 'buy_x_get_y' && discount.buyXGetY) {
-      summary = `${t('discounts.buyXGetY').replace('X', discount.buyXGetY.buyQuantity.toString()).replace('Y', discount.buyXGetY.getQuantity.toString())}`;
+      summary = `${'Buy X Get Y Free'.replace('X', discount.buyXGetY.buyQuantity.toString()).replace('Y', discount.buyXGetY.getQuantity.toString())}`;
     }
 
     const conditions = [];
     if (discount.conditions?.orderType) {
-      const orderTypeLabel = discount.conditions.orderType === 'delivery' ? t('orders.delivery') : t('orders.collection');
+      const orderTypeLabel = discount.conditions.orderType === 'delivery' ? 'Delivery' : 'Collection';
       conditions.push(orderTypeLabel);
     }
     if (discount.conditions?.minSubtotal) {
-      conditions.push(`${t('discounts.min')} ${currencySymbol}${discount.conditions.minSubtotal}`);
+      conditions.push(`min ${currencySymbol}${discount.conditions.minSubtotal}`);
     }
     if (discount.conditions?.daysOfWeek?.length) {
       const days = discount.conditions.daysOfWeek.map(d => DAYS_OF_WEEK.find(day => day.value === d)?.label.slice(0, 3)).join(', ');
@@ -177,7 +174,7 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {t('discounts.name')} *
+            Discount Name *
           </label>
           <input
             type="text"
@@ -190,23 +187,23 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {t('discounts.type')} *
+            Discount Type *
           </label>
           <select
             value={formData.type}
             onChange={(e) => setFormData({ ...formData, type: e.target.value as Discount['type'] })}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
           >
-            <option value="percentage">{t('discounts.percentageOff')}</option>
-            <option value="fixed_amount">{t('discounts.fixedAmountOff')}</option>
-            <option value="buy_x_get_y">{t('discounts.buyXGetY')}</option>
+            <option value="percentage">Percentage Off</option>
+            <option value="fixed_amount">Fixed Amount Off</option>
+            <option value="buy_x_get_y">Buy X Get Y Free</option>
           </select>
         </div>
       </div>
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
-          {t('discounts.description')} *
+          Description *
         </label>
         <input
           type="text"
@@ -222,7 +219,7 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t('discounts.buyQuantity')} *
+              Buy Quantity *
             </label>
             <input
               type="number"
@@ -244,7 +241,7 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t('discounts.getQuantity')} *
+              Get Quantity Free *
             </label>
             <input
               type="number"
@@ -266,7 +263,7 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t('discounts.itemContains')} ({t('discounts.optional')})
+              Item Contains (optional)
             </label>
             <input
               type="text"
@@ -290,7 +287,7 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
       ) : (
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {formData.type === 'percentage' ? t('discounts.value') + ' (%)' : t('discounts.value') + ` (${currencySymbol})`} *
+            {formData.type === 'percentage' ? 'Value (%)' : `Value (${currencySymbol})`} *
           </label>
           <input
             type="number"
@@ -306,12 +303,12 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
 
       {/* Conditions */}
       <div className="border-t border-gray-300 pt-4">
-        <h4 className="text-sm font-semibold text-gray-700 mb-3">{t('discounts.conditions')} ({t('discounts.optional')})</h4>
+        <h4 className="text-sm font-semibold text-gray-700 mb-3">Conditions (optional)</h4>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t('discounts.orderType')}
+              Order Type
             </label>
             <select
               value={formData.conditions?.orderType || ''}
@@ -326,15 +323,15 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
               }
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
             >
-              <option value="">{t('discounts.any')}</option>
-              <option value="delivery">{t('discounts.deliveryOnly')}</option>
-              <option value="collection">{t('discounts.collectionOnly')}</option>
+              <option value="">Any</option>
+              <option value="delivery">Delivery Only</option>
+              <option value="collection">Collection Only</option>
             </select>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t('discounts.minSubtotal')} ({currencySymbol})
+              Minimum Subtotal ({currencySymbol})
             </label>
             <input
               type="number"
@@ -356,7 +353,7 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t('discounts.category')}
+              Category
             </label>
             <select
               value={formData.conditions?.category || ''}
@@ -371,7 +368,7 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
               }
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
             >
-              <option value="">{t('discounts.anyCategory')}</option>
+              <option value="">Any Category</option>
               {CATEGORIES.map((cat) => (
                 <option key={cat.value} value={cat.value}>
                   {cat.label}
@@ -382,7 +379,7 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t('discounts.itemNameContains')}
+              Item Name Contains
             </label>
             <input
               type="text"
@@ -404,7 +401,7 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
 
         <div className="mt-4">
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            {t('discounts.daysOfWeek')}
+            Days of Week
           </label>
           <div className="flex flex-wrap gap-2">
             {DAYS_OF_WEEK.map((day) => (
@@ -441,11 +438,11 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
       <div className="flex justify-end space-x-2 pt-4 border-t border-gray-300">
         <Button variant="secondary" className='flex items-center' onClick={handleCancel}>
           <X className="w-4 h-4 mr-1" />
-          {t('discounts.cancel')}
+          Cancel
         </Button>
         <Button variant="primary" className='flex items-center' onClick={editingId ? handleUpdate : handleAdd}>
           <Check className="w-4 h-4 mr-1" />
-          {editingId ? t('discounts.updateDiscount') : t('discounts.addDiscount')}
+          {editingId ? 'Update Discount' : 'Add Discount'}
         </Button>
       </div>
     </div>
@@ -457,12 +454,12 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-2">
           <Tag className="w-5 h-5 text-gray-600" />
-          <h3 className="text-lg font-semibold text-gray-900">{t('discounts.title')}</h3>
+          <h3 className="text-lg font-semibold text-gray-900">Discounts</h3>
         </div>
         {!showAddForm && !editingId && (
           <Button variant="primary" className='flex items-center' size="sm" onClick={() => setShowAddForm(true)}>
             <Plus className="w-4 h-4 mr-1" />
-            {t('discounts.addDiscount')}
+            Add Discount
           </Button>
         )}
       </div>
@@ -475,9 +472,9 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
         {discounts.length === 0 ? (
           <div className="text-center py-8 bg-gray-50 rounded-lg border border-gray-200">
             <Tag className="w-12 h-12 text-gray-400 mx-auto mb-2" />
-            <p className="text-gray-600">{t('discounts.noDiscounts')}</p>
+            <p className="text-gray-600">No discounts configured</p>
             <p className="text-sm text-gray-500 mt-1">
-              {t('discounts.addFirstDiscount')}
+              Add your first discount to start offering deals to customers
             </p>
           </div>
         ) : (
@@ -498,7 +495,7 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
                     </div>
                     <h4 className="font-semibold text-gray-900">{discount.name}</h4>
                     <span className={`px-2 py-0.5 text-xs rounded-full ${discount.enabled ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-600'}`}>
-                      {discount.enabled ? t('discounts.active') : t('discounts.inactive')}
+                      {discount.enabled ? 'Active' : 'Inactive'}
                     </span>
                   </div>
                   <p className="text-sm text-gray-600 mb-2">{discount.description}</p>
@@ -517,19 +514,19 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
                         : 'bg-green-100 text-green-700 hover:bg-green-200'
                     }`}
                   >
-                    {discount.enabled ? t('discounts.disable') : t('discounts.enable')}
+                    {discount.enabled ? 'Disable' : 'Enable'}
                   </button>
                   <button
                     onClick={() => handleEdit(discount)}
                     className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg"
-                    title={t('discounts.editDiscount')}
+                    title="Edit Discount"
                   >
                     <Edit2 className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => handleDelete(discount.id)}
                     className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
-                    title={t('discounts.deleteDiscount')}
+                    title="Delete Discount"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -542,14 +539,14 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
 
       {/* Info Box */}
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-        <h4 className="text-sm font-semibold text-blue-900 mb-2">{t('discounts.howDiscountsWork')}</h4>
+        <h4 className="text-sm font-semibold text-blue-900 mb-2">How Discounts Work</h4>
         <ul className="text-xs text-blue-800 space-y-1">
-          <li>• {t('discounts.discountInfo1')}</li>
-          <li>• {t('discounts.discountInfo2')}</li>
-          <li>• {t('discounts.discountInfo3')}</li>
-          <li>• {t('discounts.discountInfo4')}</li>
-          <li>• {t('discounts.discountInfo5')}</li>
-          <li>• {t('discounts.discountInfo6')}</li>
+          <li>• Multiple discounts can be active and will stack if conditions are met</li>
+          <li>• Percentage discounts apply to the subtotal or matching items</li>
+          <li>• Fixed amount discounts deduct from the order total</li>
+          <li>• Buy X Get Y discounts give free items based on quantity purchased</li>
+          <li>• Conditions help target specific scenarios (e.g., Tuesday collections only)</li>
+          <li>• The voice agent will automatically apply eligible discounts during checkout</li>
         </ul>
       </div>
     </div>

@@ -12,7 +12,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Order, OrderStatus } from '../types';
 import KanbanColumn from './KanbanColumn';
 import OrderCard from './OrderCard';
-import { useTranslation } from '@/hooks/useTranslation';
+import { ORDER_STATUS_LABELS } from '@/utils/labels';
 
 interface KanbanBoardProps {
   orders: Order[];
@@ -30,7 +30,6 @@ const COLUMNS: { id: OrderStatus; color: string }[] = [
 ];
 
 const KanbanBoard: React.FC<KanbanBoardProps> = ({ orders, onStatusChange, isUpdating }) => {
-  const { t } = useTranslation();
   const [activeOrder, setActiveOrder] = React.useState<Order | null>(null);
   const [optimisticOrders, setOptimisticOrders] = React.useState<Order[]>([]);
 
@@ -131,7 +130,7 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({ orders, onStatusChange, isUpd
             >
               <KanbanColumn
                 id={column.id}
-                title={t(`orderStatus.${column.id}`)}
+                title={ORDER_STATUS_LABELS[column.id]}
                 color={column.color}
                 orders={columnOrders}
                 isUpdating={isUpdating}
