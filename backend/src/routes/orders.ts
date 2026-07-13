@@ -609,7 +609,7 @@ router.put('/:id/modify', authMiddleware, async (req: any, res: Response): Promi
           });
 
           if (calculationResponse.ok) {
-            const calculation = await calculationResponse.json();
+            const calculation = await calculationResponse.json() as { total: number };
             order.total = calculation.total;
           } else {
             // Fallback: manual calculation
