@@ -1,12 +1,7 @@
 import { format, formatDistanceToNow } from 'date-fns';
-import {
-  formatCurrency as formatCurrencyLocale,
-  formatPhoneNumber as formatPhoneLocale,
-  formatDateTime as formatDateTimeLocale
-} from './locale';
 
-export function formatCurrency(amount: number, language?: string): string {
-  return formatCurrencyLocale(amount, language);
+export function formatCurrency(amount: number): string {
+  return `£${amount.toFixed(2)}`;
 }
 
 export function formatDate(
@@ -16,8 +11,20 @@ export function formatDate(
   return format(new Date(date), formatStr);
 }
 
-export function formatPhone(phone: string, language?: string): string {
-  return formatPhoneLocale(phone, language);
+export function formatPhone(phone: string): string {
+  if (!phone) return '';
+
+  const digits = phone.replace(/\D/g, '');
+
+  // UK local format: 07912 345678
+  if (digits.startsWith('44')) {
+    const rest = digits.slice(2);
+    return `0${rest.slice(0, 4)} ${rest.slice(4)}`.trim();
+  } else if (digits.startsWith('0') && digits.length >= 10) {
+    return `${digits.slice(0, 5)} ${digits.slice(5)}`.trim();
+  }
+
+  return phone;
 }
 
 export function formatPostcode(postcode: string): string {

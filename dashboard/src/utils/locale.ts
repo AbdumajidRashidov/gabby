@@ -177,7 +177,7 @@ export function getLanguageName(language?: string): string {
 /**
  * Check if language is RTL (Right-to-Left)
  */
-export function isRTL(language?: string): boolean {
+export function isRTL(_language?: string): boolean {
   // Uzbek uses Latin script (LTR)
   // Add Arabic/Hebrew/etc if needed in future
   return false;
@@ -209,7 +209,6 @@ export function formatDate(date: Date | string, language?: string): string {
  * Format date and time according to locale
  */
 export function formatDateTime(date: Date | string, language?: string): string {
-  const locale = getLocaleConfig(language);
   const dateObj = typeof date === 'string' ? new Date(date) : date;
 
   const hours = dateObj.getHours().toString().padStart(2, '0');
