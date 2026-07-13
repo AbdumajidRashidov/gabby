@@ -7,12 +7,11 @@ import { UtensilsCrossed, Plus, Edit2, Trash2, X } from 'lucide-react';
 import { formatCurrency } from '@/utils/formatters';
 import { MenuItem } from '@/types';
 import toast from 'react-hot-toast';
-import { useTranslation } from '@/hooks/useTranslation';
+import { MENU_CATEGORY_LABELS } from '@/utils/labels';
 
 const CATEGORIES = ['pizza', 'sides', 'drinks', 'desserts'] as const;
 
 export function Menu() {
-  const { t } = useTranslation();
   const { user } = useAuth();
   const { data: menu, isLoading } = useMenu();
   const updateMenuMutation = useUpdateMenu();
@@ -80,11 +79,11 @@ export function Menu() {
   };
 
   const handleDelete = async (itemId: string) => {
-    if (!confirm(t('menu.deleteMessage'))) return;
+    if (!confirm('Are you sure you want to delete this item?')) return;
 
     const updatedMenu = (menu || []).filter((item) => item.id !== itemId);
     await updateMenuMutation.mutateAsync({ menu: updatedMenu });
-    toast.success(t('menu.itemDeleted'));
+    toast.success('Menu item deleted');
   };
 
   const toggleAvailability = async (item: MenuItem) => {
@@ -132,7 +131,7 @@ export function Menu() {
       <div className="p-8">
         <Card>
           <div className="text-center py-12 text-gray-500">
-            <p>{t('menu.selectShop')}</p>
+            <p>Please select a shop</p>
           </div>
         </Card>
       </div>
@@ -144,12 +143,12 @@ export function Menu() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">{t('menu.title')}</h1>
-          <p className="text-gray-600 mt-1">{t('menu.title')}</p>
+          <h1 className="text-3xl font-bold text-gray-900">Menu</h1>
+          <p className="text-gray-600 mt-1">Menu</p>
         </div>
         <Button onClick={() => setShowAddForm(true)} className='flex items-center'>
           <Plus className="w-4 h-4 mr-2" />
-          {t('menu.addItem')}
+          Add Item
         </Button>
       </div>
 
@@ -159,7 +158,7 @@ export function Menu() {
           <div className="p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-semibold">
-                {editingItem ? t('menu.editItem') : t('menu.addNewItem')}
+                {editingItem ? 'Edit Item' : 'Add New Menu Item'}
               </h2>
               <button onClick={resetForm} className="text-gray-500 hover:text-gray-700">
                 <X className="w-5 h-5" />
@@ -170,21 +169,21 @@ export function Menu() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {t('menu.itemName')} *
+                    Item Name *
                   </label>
                   <input
                     type="text"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                    placeholder={t('menu.itemNamePlaceholder')}
+                    placeholder="Margherita Pizza"
                     required
                   />
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {t('menu.category')} *
+                    Category *
                   </label>
                   <select
                     value={formData.category}
@@ -196,7 +195,7 @@ export function Menu() {
                   >
                     {CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
-                        {t(`menu.${cat}`)}
+                        {MENU_CATEGORY_LABELS[cat]}
                       </option>
                     ))}
                   </select>
@@ -204,13 +203,13 @@ export function Menu() {
 
                 <div className="md:col-span-2">
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {t('menu.description')}
+                    Description
                   </label>
                   <textarea
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                    placeholder={t('menu.descriptionPlaceholder')}
+                    placeholder="Fresh tomato sauce, mozzarella cheese..."
                     rows={2}
                   />
                 </div>
@@ -226,7 +225,7 @@ export function Menu() {
                       className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                     />
                     <span className="text-sm font-medium text-gray-700">
-                      {t('menu.hasSizes')}
+                      Has multiple sizes (Small, Medium, Large)
                     </span>
                   </label>
                 </div>
@@ -235,7 +234,7 @@ export function Menu() {
                   <>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {t('menu.smallPrice')} *
+                        Small Price (£) *
                       </label>
                       <input
                         type="number"
@@ -250,7 +249,7 @@ export function Menu() {
 
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {t('menu.mediumPrice')} *
+                        Medium Price (£) *
                       </label>
                       <input
                         type="number"
@@ -265,7 +264,7 @@ export function Menu() {
 
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {t('menu.largePrice')} *
+                        Large Price (£) *
                       </label>
                       <input
                         type="number"
@@ -281,7 +280,7 @@ export function Menu() {
                 ) : (
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      {t('menu.price')} *
+                      Price *
                     </label>
                     <input
                       type="number"
@@ -303,17 +302,17 @@ export function Menu() {
                       onChange={(e) => setFormData({ ...formData, available: e.target.checked })}
                       className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                     />
-                    <span className="text-sm font-medium text-gray-700">{t('menu.availableForOrdering')}</span>
+                    <span className="text-sm font-medium text-gray-700">Available for ordering</span>
                   </label>
                 </div>
               </div>
 
               <div className="flex justify-end space-x-3 pt-4">
                 <Button type="button" variant="secondary" onClick={resetForm}>
-                  {t('actions.cancel')}
+                  Cancel
                 </Button>
                 <Button type="submit" loading={updateMenuMutation.isPending}>
-                  {editingItem ? t('actions.update') : t('actions.add')}
+                  {editingItem ? 'Update' : 'Add'}
                 </Button>
               </div>
             </form>
@@ -328,7 +327,7 @@ export function Menu() {
 
         return (
           <div key={category}>
-            <h2 className="text-xl font-semibold text-gray-900 mb-4 capitalize">{t(`menu.${category}`)}</h2>
+            <h2 className="text-xl font-semibold text-gray-900 mb-4 capitalize">{MENU_CATEGORY_LABELS[category]}</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {items.map((item) => (
                 <Card key={item.id} className="hover:shadow-lg transition-shadow">
@@ -347,22 +346,22 @@ export function Menu() {
                             : 'bg-red-100 text-red-800'
                         }`}
                       >
-                        {item.available ? t('menu.available') : t('menu.unavailable')}
+                        {item.available ? 'Available' : 'Unavailable'}
                       </div>
                     </div>
 
                     {item.sizes ? (
                       <div className="space-y-1 mt-3">
                         <div className="flex justify-between text-sm">
-                          <span className="text-gray-600">{t('menu.small')}:</span>
+                          <span className="text-gray-600">Small:</span>
                           <span className="font-medium">{formatCurrency(item.sizes.Small)}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                          <span className="text-gray-600">{t('menu.medium')}:</span>
+                          <span className="text-gray-600">Medium:</span>
                           <span className="font-medium">{formatCurrency(item.sizes.Medium)}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                          <span className="text-gray-600">{t('menu.large')}:</span>
+                          <span className="text-gray-600">Large:</span>
                           <span className="font-medium">{formatCurrency(item.sizes.Large)}</span>
                         </div>
                       </div>
@@ -380,7 +379,7 @@ export function Menu() {
                         size="sm"
                         onClick={() => toggleAvailability(item)}
                       >
-                        {item.available ? t('menu.markUnavailable') : t('menu.markAvailable')}
+                        {item.available ? 'Mark Unavailable' : 'Mark Available'}
                       </Button>
                       <Button variant="secondary" size="sm" onClick={() => handleEdit(item)}>
                         <Edit2 className="w-4 h-4" />
@@ -406,8 +405,8 @@ export function Menu() {
         <Card>
           <div className="text-center py-12 text-gray-500">
             <UtensilsCrossed className="w-16 h-16 mx-auto mb-4 opacity-50" />
-            <p className="text-lg">{t('menu.noItems')}</p>
-            <p className="text-sm mt-2">{t('menu.addFirstItem')}</p>
+            <p className="text-lg">No menu items yet</p>
+            <p className="text-sm mt-2">Click "Add Item" to create your first menu item</p>
           </div>
         </Card>
       )}

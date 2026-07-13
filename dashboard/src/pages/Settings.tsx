@@ -3,13 +3,10 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useShops, useUpdateShop } from '@/hooks/useShops';
-import { Store, Clock, Printer, DollarSign, MapPin, Phone, Mail, User, Shield, Globe } from 'lucide-react';
+import { Store, Clock, Printer, DollarSign, MapPin, Phone, Mail, User, Shield } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { getCurrencySymbol, getPhoneExample, formatCurrency } from '@/utils/locale';
 import { PageError, EmptyState } from '@/components/ui/ErrorState';
 import { DiscountManager } from '@/components/settings/DiscountManager';
-import { useTranslation } from '@/hooks/useTranslation';
-import { setCurrentLanguage } from '@/utils/i18n';
 
 interface Discount {
   id: string;
@@ -43,7 +40,6 @@ interface SettingsForm {
   estimatedDeliveryTime: string;
   estimatedCollectionTime: string;
   acceptingOrders: boolean;
-  language: 'en' | 'uz';
   printerType: 'network' | 'none' | 'usb';
   printerHost: string;
   printerPort: string;
@@ -54,7 +50,6 @@ export function Settings() {
   const { user, isSuperAdmin } = useAuth();
   const { data: shops, isLoading, error, refetch } = useShops();
   const updateShopMutation = useUpdateShop();
-  const { t } = useTranslation();
 
   const [formData, setFormData] = useState<SettingsForm>({
     name: '',
@@ -67,7 +62,6 @@ export function Settings() {
     estimatedDeliveryTime: '45',
     estimatedCollectionTime: '20',
     acceptingOrders: true,
-    language: 'en',
     printerType: 'none',
     printerHost: '',
     printerPort: '9100',
@@ -91,7 +85,6 @@ export function Settings() {
         estimatedDeliveryTime: currentShop.settings.estimatedDeliveryTime.toString(),
         estimatedCollectionTime: currentShop.settings.estimatedCollectionTime.toString(),
         acceptingOrders: currentShop.settings.acceptingOrders,
-        language: currentShop.settings.language || 'en',
         printerType: currentShop.printerConfig?.type || 'none',
         printerHost: currentShop.printerConfig?.host || '',
         printerPort: currentShop.printerConfig?.port?.toString() || '9100',
@@ -123,10 +116,10 @@ export function Settings() {
     return (
       <EmptyState
         icon={<Store className="w-16 h-16 text-gray-400" />}
-        title={t('settings.noShopFound')}
-        message={t('settings.noShopMessage')}
+        title="No Shop Found"
+        message="Unable to load shop settings. Please try refreshing the page or contact support."
         action={{
-          label: t('settings.refresh'),
+          label: 'Refresh',
           onClick: () => refetch(),
         }}
       />
@@ -166,7 +159,6 @@ export function Settings() {
           estimatedDeliveryTime: parseInt(formData.estimatedDeliveryTime),
           estimatedCollectionTime: parseInt(formData.estimatedCollectionTime),
           acceptingOrders: formData.acceptingOrders,
-          language: formData.language,
         },
         printerConfig: formData.printerType === 'network' ? {
           type: 'network' as const,
@@ -175,27 +167,15 @@ export function Settings() {
         } : undefined,
       };
 
-      // Check if language was changed
-      const languageChanged = currentShop.settings.language !== formData.language;
-
       await updateShopMutation.mutateAsync({
         id: currentShop._id,
         updates: updateData,
       });
 
-      // If language changed, update dashboard language and reload
-      if (languageChanged) {
-        setCurrentLanguage(formData.language as 'en' | 'uz');
-        toast.success(formData.language === 'uz' ? 'Til o\'zgartirildi. Sahifa yangilanmoqda...' : 'Language changed. Reloading page...');
-        setTimeout(() => {
-          window.location.reload();
-        }, 1000);
-      } else {
-        toast.success(t('settings.changesSaved'));
-      }
+      toast.success('Settings saved successfully!');
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
-      toast.error(err.response?.data?.message || t('settings.saveFailed'));
+      toast.error(err.response?.data?.message || 'Failed to save settings');
     }
   };
 
@@ -203,18 +183,18 @@ export function Settings() {
     <div className="p-8 space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">{t('settings.title')}</h1>
-        <p className="text-gray-600 mt-1">{t('settings.subtitle')}</p>
+        <h1 className="text-3xl font-bold text-gray-900">Settings</h1>
+        <p className="text-gray-600 mt-1">Manage your shop configuration</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Shop Information */}
-        <Card title={t('settings.shopInfo')} subtitle={t('settings.shopInfoSubtitle')}>
+        <Card title="Shop Information" subtitle="Basic details about your shop">
           <div className="space-y-4">
             <div>
               <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
                 <Store className="w-4 h-4" />
-                <span>{t('settings.shopName')}</span>
+                <span>Shop Name</span>
               </label>
               <input
                 type="text"
@@ -230,7 +210,7 @@ export function Settings() {
               <div>
                 <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
                   <Phone className="w-4 h-4" />
-                  <span>{t('settings.shopPhone')}</span>
+                  <span>Shop Phone</span>
                 </label>
                 <input
                   type="tel"
@@ -245,7 +225,7 @@ export function Settings() {
               <div>
                 <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
                   <Mail className="w-4 h-4" />
-                  <span>{t('settings.email')}</span>
+                  <span>Email</span>
                 </label>
                 <input
                   type="email"
@@ -261,7 +241,7 @@ export function Settings() {
             <div>
               <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
                 <User className="w-4 h-4" />
-                <span>{t('settings.ownerMobile')}</span>
+                <span>Owner Mobile</span>
               </label>
               <input
                 type="tel"
@@ -275,12 +255,12 @@ export function Settings() {
         </Card>
 
         {/* Delivery Settings */}
-        <Card title={t('settings.deliverySettings')} subtitle={t('settings.deliverySettingsSubtitle')}>
+        <Card title="Delivery Settings" subtitle="Configure delivery areas and fees">
           <div className="space-y-4">
             <div>
               <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
                 <MapPin className="w-4 h-4" />
-                <span>{t('settings.deliveryAreas')}</span>
+                <span>Delivery Areas</span>
               </label>
               <textarea
                 name="deliveryAreas"
@@ -288,11 +268,11 @@ export function Settings() {
                 onChange={handleChange}
                 rows={3}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                placeholder={t('settings.deliveryAreasPlaceholder')}
+                placeholder="Enter postcodes separated by commas (e.g., SW1A, SW1B, SW2)"
                 required
               />
               <p className="text-xs text-gray-500 mt-1">
-                {t('settings.deliveryAreasHelper')}
+                Separate multiple postcodes with commas
               </p>
             </div>
 
@@ -300,7 +280,7 @@ export function Settings() {
               <div>
                 <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
                   <DollarSign className="w-4 h-4" />
-                  <span>{t('settings.minDeliveryOrder')}</span>
+                  <span>Minimum Delivery Order</span>
                 </label>
                 <div className="relative">
                   <span className="absolute left-3 top-2.5 text-gray-500">£</span>
@@ -320,7 +300,7 @@ export function Settings() {
               <div>
                 <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
                   <DollarSign className="w-4 h-4" />
-                  <span>{t('settings.deliveryFee')}</span>
+                  <span>Delivery Fee</span>
                 </label>
                 <div className="relative">
                   <span className="absolute left-3 top-2.5 text-gray-500">£</span>
@@ -342,7 +322,7 @@ export function Settings() {
               <div>
                 <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
                   <Clock className="w-4 h-4" />
-                  <span>{t('settings.estimatedDeliveryTime')}</span>
+                  <span>Estimated Delivery Time (minutes)</span>
                 </label>
                 <input
                   type="number"
@@ -358,7 +338,7 @@ export function Settings() {
               <div>
                 <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
                   <Clock className="w-4 h-4" />
-                  <span>{t('settings.estimatedCollectionTime')}</span>
+                  <span>Estimated Collection Time (minutes)</span>
                 </label>
                 <input
                   type="number"
@@ -375,12 +355,12 @@ export function Settings() {
         </Card>
 
         {/* Printer Settings */}
-        <Card title={t('settings.printerSettings')} subtitle={t('settings.printerSettingsSubtitle')}>
+        <Card title="Printer Settings" subtitle="Configure receipt printer">
           <div className="space-y-4">
             <div>
               <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
                 <Printer className="w-4 h-4" />
-                <span>{t('settings.printerType')}</span>
+                <span>Printer Type</span>
               </label>
               <select
                 name="printerType"
@@ -388,8 +368,8 @@ export function Settings() {
                 onChange={handleChange}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
               >
-                <option value="none">{t('settings.noPrinter')}</option>
-                <option value="network">{t('settings.networkPrinter')}</option>
+                <option value="none">No Printer</option>
+                <option value="network">Network Printer</option>
               </select>
             </div>
 
@@ -397,7 +377,7 @@ export function Settings() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm font-medium text-gray-700 mb-1 block">
-                    {t('settings.printerHost')}
+                    Printer Host/IP
                   </label>
                   <input
                     type="text"
@@ -412,7 +392,7 @@ export function Settings() {
 
                 <div>
                   <label className="text-sm font-medium text-gray-700 mb-1 block">
-                    {t('settings.printerPort')}
+                    Printer Port
                   </label>
                   <input
                     type="number"
@@ -430,15 +410,15 @@ export function Settings() {
         </Card>
 
         {/* Order Management */}
-        <Card title={t('settings.orderManagement')} subtitle={t('settings.orderManagementSubtitle')}>
+        <Card title="Order Management" subtitle="Control order acceptance">
           <div className="flex items-center justify-between">
             <div>
               <div className="flex items-center space-x-2">
                 <Shield className="w-5 h-5 text-gray-600" />
-                <span className="font-medium text-gray-900">{t('settings.acceptOrders')}</span>
+                <span className="font-medium text-gray-900">Accept Orders</span>
               </div>
               <p className="text-sm text-gray-600 mt-1">
-                {t('settings.acceptOrdersHelper')}
+                Toggle this to stop accepting new orders temporarily
               </p>
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
@@ -454,70 +434,21 @@ export function Settings() {
           </div>
         </Card>
 
-        {/* Voice Agent Language */}
-        <Card title={t('settings.voiceAgentLanguage')} subtitle={t('settings.voiceAgentLanguageSubtitle')}>
-          <div className="space-y-4">
-            <div>
-              <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-1">
-                <Globe className="w-4 h-4" />
-                <span>{t('settings.agentLanguage')}</span>
-              </label>
-              <select
-                name="language"
-                value={formData.language}
-                onChange={handleChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-              >
-                <option value="en">English (UK)</option>
-                <option value="uz">O'zbek tili (Uzbek)</option>
-              </select>
-
-              {/* Language Info Box */}
-              <div className="mt-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
-                <p className="text-xs text-gray-700 mb-2">
-                  <strong>Voice Provider:</strong>
-                  {formData.language === 'en' ? (
-                    <span className="ml-1">🇬🇧 Deepgram (STT) + Cartesia (TTS)</span>
-                  ) : (
-                    <span className="ml-1">🇺🇿 Yandex SpeechKit (STT + TTS)</span>
-                  )}
-                </p>
-
-                <div className="text-xs text-gray-600 space-y-1">
-                  <div>
-                    <strong>Currency:</strong> {getCurrencySymbol(formData.language)}
-                    <span className="ml-2 text-gray-500">
-                      (e.g., {formatCurrency(12.50, formData.language)})
-                    </span>
-                  </div>
-                  <div>
-                    <strong>Phone Format:</strong> {getPhoneExample(formData.language)}
-                  </div>
-                  <div className="mt-2 pt-2 border-t border-gray-300">
-                    <strong>Note:</strong> All prices, phone numbers, and formats will be displayed in the selected language.
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </Card>
-
         {/* Discounts */}
-        <Card title={t('settings.discountSettings')} subtitle={t('settings.discountSettingsSubtitle')}>
+        <Card title="Discount Settings" subtitle="Configure promotional discounts and deals">
           <DiscountManager
             discounts={formData.discounts}
             onChange={(discounts) => setFormData({ ...formData, discounts })}
-            language={formData.language}
           />
         </Card>
 
         {/* API Key Display */}
-        <Card title={t('settings.apiCredentials')} subtitle={t('settings.apiCredentialsSubtitle')}>
+        <Card title="API Credentials" subtitle="Your shop's API key">
           <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-gray-700 mb-1">{t('settings.apiKey')}</p>
-                <p className="text-xs text-gray-500">{t('settings.apiKeyHelper')}</p>
+                <p className="text-sm font-medium text-gray-700 mb-1">API Key</p>
+                <p className="text-xs text-gray-500">Use this key to authenticate API requests</p>
               </div>
               <code className="text-sm bg-white px-3 py-2 rounded border border-gray-300 font-mono">
                 {currentShop.apiKey}
@@ -534,7 +465,7 @@ export function Settings() {
             size="lg"
             disabled={updateShopMutation.isPending}
           >
-            {updateShopMutation.isPending ? t('settings.saving') : t('settings.saveChanges')}
+            {updateShopMutation.isPending ? 'Saving...' : 'Save Changes'}
           </Button>
         </div>
       </form>

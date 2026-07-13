@@ -27,10 +27,9 @@ interface Discount {
 interface DiscountManagerProps {
   discounts: Discount[];
   onChange: (discounts: Discount[]) => void;
-  language: 'en' | 'uz';
 }
 
-export function DiscountManager({ discounts, onChange, language }: DiscountManagerProps) {
+export function DiscountManager({ discounts, onChange }: DiscountManagerProps) {
   const DAYS_OF_WEEK = [
     { value: 0, label: 'Sunday' },
     { value: 1, label: 'Monday' },
@@ -55,7 +54,7 @@ export function DiscountManager({ discounts, onChange, language }: DiscountManag
     conditions: {},
   });
 
-  const currencySymbol = language === 'uz' ? 'so\'m' : '£';
+  const currencySymbol = '£';
 
   const handleAdd = () => {
     if (!formData.name || !formData.description || formData.value === undefined) {

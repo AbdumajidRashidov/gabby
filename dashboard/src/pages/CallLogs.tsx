@@ -4,10 +4,8 @@ import { Button } from '@/components/ui/Button';
 import { useCallLogs } from '@/hooks/useCallLogs';
 import { formatPhone, formatDuration, getRelativeTime } from '@/utils/formatters';
 import { Phone, PhoneIncoming, PhoneMissed, Clock, FileText, ChevronDown, ChevronUp } from 'lucide-react';
-import { useTranslation } from '@/hooks/useTranslation';
 
 export function CallLogs() {
-  const { t } = useTranslation();
   const { data: callLogs, isLoading } = useCallLogs();
   const [expandedCall, setExpandedCall] = useState<string | null>(null);
 
@@ -58,8 +56,8 @@ export function CallLogs() {
     <div className="p-8 space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">{t('callLogs.title')}</h1>
-        <p className="text-gray-600 mt-1">{t('callLogs.subtitle')}</p>
+        <h1 className="text-3xl font-bold text-gray-900">Call Logs</h1>
+        <p className="text-gray-600 mt-1">Voice call history and transcripts</p>
       </div>
 
       {/* Stats */}
@@ -70,7 +68,7 @@ export function CallLogs() {
               <Phone className="w-6 h-6 text-blue-600" />
             </div>
             <div>
-              <p className="text-sm text-gray-600">{t('callLogs.totalCalls')}</p>
+              <p className="text-sm text-gray-600">Total Calls</p>
               <p className="text-2xl font-bold">{callLogs?.length || 0}</p>
             </div>
           </div>
@@ -82,7 +80,7 @@ export function CallLogs() {
               <PhoneIncoming className="w-6 h-6 text-green-600" />
             </div>
             <div>
-              <p className="text-sm text-gray-600">{t('callLogs.completed')}</p>
+              <p className="text-sm text-gray-600">Completed</p>
               <p className="text-2xl font-bold">
                 {callLogs?.filter((c) => c.status === 'completed').length || 0}
               </p>
@@ -96,7 +94,7 @@ export function CallLogs() {
               <PhoneMissed className="w-6 h-6 text-red-600" />
             </div>
             <div>
-              <p className="text-sm text-gray-600">{t('callLogs.missed')}</p>
+              <p className="text-sm text-gray-600">Missed</p>
               <p className="text-2xl font-bold">
                 {callLogs?.filter((c) => ['failed', 'busy', 'no-answer'].includes(c.status)).length || 0}
               </p>
@@ -110,7 +108,7 @@ export function CallLogs() {
               <Clock className="w-6 h-6 text-purple-600" />
             </div>
             <div>
-              <p className="text-sm text-gray-600">{t('callLogs.avgDuration')}</p>
+              <p className="text-sm text-gray-600">Avg Duration</p>
               <p className="text-2xl font-bold">
                 {callLogs && callLogs.length > 0
                   ? formatDuration(
@@ -133,8 +131,8 @@ export function CallLogs() {
         {(!callLogs || callLogs.length === 0) ? (
           <div className="text-center py-12 text-gray-500">
             <Phone className="w-16 h-16 mx-auto mb-4 opacity-50" />
-            <p className="text-lg">{t('callLogs.noLogs')}</p>
-            <p className="text-sm mt-2">{t('callLogs.logsWillAppear')}</p>
+            <p className="text-lg">No call logs yet</p>
+            <p className="text-sm mt-2">Call logs will appear here when customers call</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -170,10 +168,10 @@ export function CallLogs() {
                             {getRelativeTime(call.createdAt)}
                           </span>
                           {call.duration && (
-                            <span>{t('callLogs.duration')}: {formatDuration(call.duration)}</span>
+                            <span>Duration: {formatDuration(call.duration)}</span>
                           )}
                           {call.orderId && (
-                            <span className="text-primary-600">{t('callLogs.orderLinked')}</span>
+                            <span className="text-primary-600">Order linked</span>
                           )}
                         </div>
                       </div>
@@ -194,30 +192,30 @@ export function CallLogs() {
                   <div className="border-t border-gray-200 p-4 bg-gray-50">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                       <div>
-                        <p className="text-sm font-medium text-gray-700">{t('callLogs.callSid')}</p>
+                        <p className="text-sm font-medium text-gray-700">Call SID</p>
                         <p className="text-sm text-gray-600 font-mono">{call.callSid}</p>
                       </div>
                       <div>
-                        <p className="text-sm font-medium text-gray-700">{t('callLogs.customerPhone')}</p>
+                        <p className="text-sm font-medium text-gray-700">Customer Phone</p>
                         <p className="text-sm text-gray-600">{formatPhone(call.customerPhone)}</p>
                       </div>
                       {call.duration && (
                         <div>
-                          <p className="text-sm font-medium text-gray-700">{t('callLogs.duration')}</p>
+                          <p className="text-sm font-medium text-gray-700">Duration</p>
                           <p className="text-sm text-gray-600">{formatDuration(call.duration)}</p>
                         </div>
                       )}
                       <div>
-                        <p className="text-sm font-medium text-gray-700">{t('callLogs.status')}</p>
+                        <p className="text-sm font-medium text-gray-700">Status</p>
                         <p className="text-sm text-gray-600 capitalize">{call.status}</p>
                       </div>
                     </div>
 
                     {call.orderId && (
                       <div className="mb-4">
-                        <p className="text-sm font-medium text-gray-700 mb-1">{t('callLogs.linkedOrder')}</p>
+                        <p className="text-sm font-medium text-gray-700 mb-1">Linked Order</p>
                         <div className="bg-white rounded p-3 border border-gray-200">
-                          <p className="text-sm text-primary-600">{t('callLogs.orderId')}: {call.orderId}</p>
+                          <p className="text-sm text-primary-600">Order ID: {call.orderId}</p>
                         </div>
                       </div>
                     )}
@@ -226,7 +224,7 @@ export function CallLogs() {
                       <div>
                         <div className="flex items-center space-x-2 mb-2">
                           <FileText className="w-4 h-4 text-gray-600" />
-                          <p className="text-sm font-medium text-gray-700">{t('callLogs.transcript')}</p>
+                          <p className="text-sm font-medium text-gray-700">Transcript</p>
                         </div>
                         <div className="bg-white rounded p-4 border border-gray-200">
                           <p className="text-sm text-gray-800 whitespace-pre-wrap">{call.transcript}</p>
@@ -236,7 +234,7 @@ export function CallLogs() {
 
                     {!call.transcript && (
                       <div className="text-sm text-gray-500 italic">
-                        {t('callLogs.noTranscript')}
+                        No transcript available for this call
                       </div>
                     )}
                   </div>

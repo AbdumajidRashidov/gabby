@@ -5,10 +5,8 @@ import { ShoppingBag, Wifi, WifiOff } from 'lucide-react';
 import KanbanBoard from '@/components/KanbanBoard';
 import { OrderStatus } from '@/types';
 import { PageError, EmptyState } from '@/components/ui/ErrorState';
-import { useTranslation } from '@/hooks/useTranslation';
 
 export function Orders() {
-  const { t } = useTranslation();
   const { user } = useAuth();
   const { data: ordersData, isLoading, error, refetch } = useOrders();
   const updateStatus = useUpdateOrderStatus();
@@ -53,19 +51,19 @@ export function Orders() {
     <div className="p-8 space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">{t('orders.title')}</h1>
-          <p className="text-gray-600 mt-1">{orders.length} {t('orders.title').toLowerCase()}</p>
+          <h1 className="text-3xl font-bold text-gray-900">Orders</h1>
+          <p className="text-gray-600 mt-1">{orders.length} {'Orders'.toLowerCase()}</p>
         </div>
         <div className="flex items-center gap-2">
           {isConnected ? (
             <>
               <Wifi className="w-5 h-5 text-green-500" />
-              <span className="text-sm text-green-600 font-medium">{t('actions.refresh')}</span>
+              <span className="text-sm text-green-600 font-medium">Refresh</span>
             </>
           ) : (
             <>
               <WifiOff className="w-5 h-5 text-gray-400" />
-              <span className="text-sm text-gray-500">{t('actions.loading')}</span>
+              <span className="text-sm text-gray-500">Loading...</span>
             </>
           )}
         </div>
@@ -74,8 +72,8 @@ export function Orders() {
       {orders.length === 0 ? (
         <EmptyState
           icon={<ShoppingBag className="w-16 h-16 text-gray-400" />}
-          title={t('orders.noOrders')}
-          message={t('dashboard.noOrders')}
+          title="No orders found"
+          message="No orders yet"
         />
       ) : (
         <KanbanBoard

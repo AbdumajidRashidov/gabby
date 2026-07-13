@@ -5,10 +5,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getShops } from '@/api/shops';
 import toast from 'react-hot-toast';
 import { Store } from 'lucide-react';
-import { useTranslation } from '@/hooks/useTranslation';
 
 export function Login() {
-  const { t } = useTranslation();
   const [apiKey, setApiKey] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -31,12 +29,12 @@ export function Login() {
         const shop = response.shops[0]; // In production, match by API key
 
         login(apiKey, 'shop_owner', shop._id);
-        toast.success(t('login.loginSuccess'));
+        toast.success('Logged in successfully');
         navigate('/');
       } else {
         // Invalid - remove the temporary API key
         localStorage.removeItem('apiKey');
-        toast.error(t('login.invalidApiKey'));
+        toast.error('Invalid API key');
       }
     } catch (error: unknown) {
       // Remove the temporary API key on error
@@ -44,9 +42,9 @@ export function Login() {
 
       const err = error as { response?: { status?: number } };
       if (err?.response?.status === 401) {
-        toast.error(t('login.invalidApiKey'));
+        toast.error('Invalid API key');
       } else {
-        toast.error(t('login.loginFailed'));
+        toast.error('Login failed. Please check your API key.');
       }
     } finally {
       setLoading(false);
@@ -60,37 +58,37 @@ export function Login() {
           <div className="inline-flex items-center justify-center w-16 h-16 bg-primary-100 rounded-full mb-4">
             <Store className="w-8 h-8 text-primary-600" />
           </div>
-          <h1 className="text-3xl font-bold text-gray-900">🍕 {t('login.title')}</h1>
-          <p className="text-gray-600 mt-2">{t('login.signInMessage')}</p>
+          <h1 className="text-3xl font-bold text-gray-900">🍕 Pizza Dashboard</h1>
+          <p className="text-gray-600 mt-2">Sign in to manage your shop</p>
         </div>
 
         <div className="bg-white rounded-lg shadow-md p-8">
           <form onSubmit={handleShopLogin} className="space-y-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                {t('login.shopApiKey')}
+                Shop API Key
               </label>
               <input
                 type="password"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                placeholder={t('login.enterApiKey')}
+                placeholder="Enter your shop API key"
                 required
               />
               <p className="mt-1 text-xs text-gray-500">
-                {t('login.apiKeyHelper')}
+                Enter the API key from your shop settings
               </p>
             </div>
 
             <Button type="submit" className="w-full" loading={loading}>
-              {t('login.loginAsShopOwner')}
+              Sign In
             </Button>
           </form>
 
           <div className="mt-6 text-center">
             <p className="text-xs text-gray-500">
-              {t('login.shopOwnerInfo')}
+              For shop owners only. Contact support if you need help.
             </p>
           </div>
         </div>
