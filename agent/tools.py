@@ -376,15 +376,13 @@ async def submit_order_impl(
                 "message": "I need your phone number to complete the order. What's your phone number?"
             }
 
-        # Validate phone number format (UK: 10-11 digits)
-        # IMPORTANT: Validate the FORMATTED phone, not the raw input
+        # Validate the formatted phone is a UK number (+44 followed by 9-10 digit national number)
         import re
-        phone_digits = re.sub(r'\D', '', formatted_phone)
-
-        if len(phone_digits) < 10 or len(phone_digits) > 11:
+        if not re.fullmatch(r"\+44\d{9,10}", formatted_phone):
+            raw_digit_count = len(re.sub(r"\D", "", raw_phone))
             return {
                 "success": False,
-                "message": f"I have {len(phone_digits)} digits for your phone number, but UK numbers should be 10 or 11 digits. Could you please repeat your phone number?"
+                "message": f"I have {raw_digit_count} digits for your phone number, but UK numbers should be 10 or 11 digits. Could you please repeat your phone number?"
             }
 
         if not payload["items"]:

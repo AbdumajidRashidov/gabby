@@ -15,7 +15,7 @@ const createOrderSchema = z.object({
   shopId: z.string(),
   customerName: z.string().min(1),
   // Accept both UK formats: 07912345678 OR +447912345678
-  customerPhone: z.string().regex(/^(0[127]\d{8,9}|\+44[127]\d{9})$/, 'Invalid phone number format'),
+  customerPhone: z.string().regex(/^(0[1-9]\d{8,9}|\+44[1-9]\d{9,10})$/, 'Invalid phone number format'),
   orderType: z.enum(['delivery', 'collection']),
   items: z.array(
     z.object({
@@ -480,7 +480,7 @@ router.patch('/:id', authMiddleware, async (req: any, res: Response): Promise<vo
     }
 
     order.status = status;
-    await order.save();
+    await order.save({ validateModifiedOnly: true });
 
     // Queue status update SMS
     await smsQueue.add('send-status-update', {
@@ -642,7 +642,7 @@ router.put('/:id/modify', authMiddleware, async (req: any, res: Response): Promi
       };
     }
 
-    await order.save();
+    await order.save({ validateModifiedOnly: true });
 
     // Queue SMS notification about modification
     const changesSummary = [];
@@ -791,7 +791,7 @@ router.post('/:id/cancel', authMiddleware, async (req: any, res: Response): Prom
         : `Cancellation reason: ${reason}`;
     }
 
-    await order.save();
+    await order.save({ validateModifiedOnly: true });
 
     // Queue cancellation SMS
     await smsQueue.add('send-cancellation', {
