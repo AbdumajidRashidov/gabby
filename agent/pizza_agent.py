@@ -1,4 +1,5 @@
 import os
+import json
 import aiohttp
 import structlog
 from typing import Optional, Annotated
@@ -349,11 +350,17 @@ class PizzaOrderAgent(Agent):
 async def entrypoint(ctx: JobContext):
     """Main entry point for the LiveKit voice agent"""
 
-    # Extract shop info from room metadata
-    metadata = ctx.room.metadata
-    shop_id = metadata.get("shopId") if metadata else None
-    call_sid = metadata.get("callSid") if metadata else ctx.room.name
-    caller_phone = metadata.get("customerPhone") if metadata else None
+    # Extract shop info from room metadata (backend sends a JSON string)
+    metadata = {}
+    if ctx.room.metadata:
+        try:
+            metadata = json.loads(ctx.room.metadata)
+        except (json.JSONDecodeError, TypeError):
+            logger.warning("invalid_room_metadata", raw=ctx.room.metadata)
+
+    shop_id = metadata.get("shopId")
+    call_sid = metadata.get("callSid") or ctx.room.name
+    caller_phone = metadata.get("customerPhone")
 
     # If no caller_phone (console mode), use TEST_CUSTOMER_PHONE for testing
     if not caller_phone:
