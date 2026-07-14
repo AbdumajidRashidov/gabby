@@ -49,7 +49,7 @@ WELCOME! Your complete voice ordering system is ready to deploy.
      -H "Content-Type: application/json" \
      -d @shop-config.json
 
-Then configure Twilio webhooks and test with a real phone call!
+Then configure Telnyx webhooks and test with a real phone call!
 
 📁 PROJECT STRUCTURE:
 =====================
@@ -81,7 +81,7 @@ Required:
   □ Google Gemini API (makersuite.google.com)
   □ Deepgram (deepgram.com)
   □ Cartesia (cartesia.ai)
-  □ Twilio (twilio.com)
+  □ Telnyx (telnyx.com)
 
 Optional:
   □ MongoDB Atlas (for production database)
@@ -91,7 +91,7 @@ Optional:
 ==========================
 
 For 1000 orders/month: ~£200
-  • Twilio: ~£115
+  • Telnyx: ~£110-160
   • LiveKit: ~£50
   • AI APIs: ~£35
   • Databases: Free (using free tiers)
@@ -111,7 +111,7 @@ Backend:
   • Express.js
   • MongoDB + Mongoose
   • Redis + Bull (queues)
-  • Twilio (phone/SMS)
+  • Telnyx (phone/SMS)
 
 ✅ PRODUCTION READY FEATURES:
 ==============================
@@ -157,7 +157,7 @@ After starting, visit:
    Use the API to create test orders (see QUICKSTART.md)
 
 2. With Phone Call:
-   Call your Twilio number and speak to the AI agent!
+   Call your Telnyx number and speak to the AI agent!
 
 🔧 SUPPORT:
 ===========

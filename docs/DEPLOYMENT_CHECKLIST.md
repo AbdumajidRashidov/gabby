@@ -15,12 +15,12 @@
 - [ ] Cartesia account (https://cartesia.ai)
   - [ ] API key obtained
   - [ ] British voice ID verified
-- [ ] Twilio account (https://twilio.com)
-  - [ ] Account SID noted
-  - [ ] Auth Token obtained
+- [ ] Telnyx account (https://telnyx.com)
+  - [ ] API Key noted
+  - [ ] Public Key (webhook signature verification) obtained
   - [ ] UK phone number purchased
-  - [ ] SIP Trunk created
-  - [ ] Phone connected to SIP Trunk
+  - [ ] SIP Connection created
+  - [ ] Phone connected to SIP Connection
 
 ### 2. Infrastructure
 - [ ] Production domain registered
@@ -76,9 +76,10 @@ nano dashboard/.env
 - [ ] `LIVEKIT_API_KEY` = your key
 - [ ] `LIVEKIT_API_SECRET` = your secret
 - [ ] `LIVEKIT_SIP_TRUNK` = your trunk ID
-- [ ] `TWILIO_ACCOUNT_SID` = your SID
-- [ ] `TWILIO_AUTH_TOKEN` = your token
-- [ ] `TWILIO_PHONE_NUMBER` = your UK number
+- [ ] `TELNYX_API_KEY` = your API key
+- [ ] `TELNYX_PUBLIC_KEY` = your webhook signature public key
+- [ ] `TELNYX_PHONE_NUMBER` = your UK number
+- [ ] `TELNYX_WEBHOOK_URL` = `https://your-domain.com/webhooks/telnyx/voice`
 - [ ] `LOG_LEVEL=warn` or `info`
 
 **agent/.env:**
@@ -153,14 +154,11 @@ curl -X POST https://your-domain.com/api/shops \
 - [ ] Shop created successfully
 - [ ] API key saved securely
 
-### 6. Configure Twilio Webhooks
-In Twilio Console:
-- [ ] Navigate to your UK phone number
-- [ ] Set Voice webhook:
-  - URL: `https://your-domain.com/webhooks/voice`
-  - Method: POST
-- [ ] Set Status callback:
-  - URL: `https://your-domain.com/webhooks/voice/status`
+### 6. Configure Telnyx Webhooks
+In the Telnyx portal (see [Telnyx Setup Runbook](TELNYX_SETUP_RUNBOOK.md) for full detail):
+- [ ] Navigate to your UK phone number's Call Control application
+- [ ] Set Webhook URL:
+  - URL: `https://your-domain.com/webhooks/telnyx/voice`
   - Method: POST
 - [ ] Save changes
 
@@ -218,7 +216,7 @@ curl -X POST https://your-domain.com/api/orders \
 - [ ] Check printer output (if configured)
 
 ### 3. Test Phone Call
-- [ ] Call Twilio number
+- [ ] Call Telnyx number
 - [ ] Agent answers with shop name
 - [ ] Can place an order
 - [ ] Postcode validation works
@@ -297,7 +295,7 @@ curl -X POST https://your-domain.com/api/orders \
 
 ## Cost Monitoring
 
-- [ ] Twilio usage alerts set
+- [ ] Telnyx usage alerts set
 - [ ] API usage tracking (Gemini, Deepgram, Cartesia)
 - [ ] Monthly cost review scheduled
 
@@ -337,7 +335,7 @@ docker tag pizza-order-agent:latest pizza-order-agent:v1-backup
 ## Support Contacts
 
 - [ ] LiveKit support: support@livekit.io
-- [ ] Twilio support: https://support.twilio.com
+- [ ] Telnyx support: https://support.telnyx.com
 - [ ] Deepgram support: support@deepgram.com
 - [ ] Internal escalation contacts documented
 
@@ -409,10 +407,10 @@ docker-compose build && docker-compose up -d
 4. Restart backend: `docker-compose restart backend`
 
 ### SMS Not Sending
-1. Check Twilio account balance
-2. Verify Twilio credentials
+1. Check Telnyx account balance
+2. Verify Telnyx credentials
 3. Check smsQueue in Bull Board
-4. Review backend logs for Twilio errors
+4. Review backend logs for Telnyx errors
 
 ### Printer Not Working
 1. Test printer network connectivity

@@ -58,11 +58,11 @@ A modern, real-time web dashboard for pizza shop owners to manage orders.
 - **shops.ts** - CRUD operations for shops
 - **menu.ts** - Menu management
 - **postcode.ts** - UK postcode validation against delivery areas
-- **webhooks.ts** - Twilio voice/SMS webhooks + LiveKit room management
+- **webhooks.ts** - Telnyx voice/SMS webhooks + LiveKit room management
 
 #### Services
 - **printer.ts** - ESC/POS receipt printing with network printer support
-- **sms.ts** - Twilio SMS for confirmations, notifications, status updates
+- **sms.ts** - Telnyx SMS for confirmations, notifications, status updates
 - **postcode.ts** - UK postcode utilities (validation, normalization, API integration)
 
 #### Queues (Bull/Redis)
@@ -109,7 +109,7 @@ A modern, real-time web dashboard for pizza shop owners to manage orders.
 ✅ Redis for queues and sessions
 ✅ Bull queues for async tasks
 ✅ ESC/POS printer integration
-✅ Twilio SMS integration
+✅ Telnyx SMS integration
 ✅ UK postcode validation
 ✅ Multi-shop support
 ✅ Bull Board monitoring dashboard
@@ -146,7 +146,7 @@ A modern, real-time web dashboard for pizza shop owners to manage orders.
 ```
 Phone Call
   ↓
-Twilio SIP
+Telnyx SIP
   ↓
 LiveKit Room
   ↓
@@ -227,7 +227,7 @@ Kitchen Printer + Customer SMS + Shop SMS
 - `POST /api/shops` - Create shop
 - `GET /api/shops/:id` - Get shop details
 - `GET /api/menu/:shopId` - Get menu
-- `POST /webhooks/voice` - Twilio incoming call
+- `POST /webhooks/telnyx/voice` - Telnyx incoming call
 - `POST /webhooks/voice/status` - Call status updates
 - `POST /webhooks/sms/status` - SMS status updates
 
@@ -247,7 +247,7 @@ Kitchen Printer + Customer SMS + Shop SMS
 ## Testing
 
 The system can be tested:
-1. **With real phone calls** - Call Twilio number
+1. **With real phone calls** - Call Telnyx number
 2. **Via API** - Direct order creation
 3. **Queue monitoring** - Bull Board dashboard
 4. **Database inspection** - MongoDB queries
@@ -255,7 +255,7 @@ The system can be tested:
 ## Cost Estimate
 
 For 1000 orders/month (~£200):
-- Twilio: ~£115 (phone + voice + SMS)
+- Telnyx: ~£110-160 (phone + voice + SMS)
 - LiveKit: ~£50
 - AI APIs: ~£35 (Gemini, Deepgram, Cartesia)
 - Databases: Free (using free tiers)
@@ -276,11 +276,11 @@ For 1000 orders/month (~£200):
 
 ## Next Steps for Deployment
 
-1. Get API keys (LiveKit, Gemini, Deepgram, Cartesia, Twilio)
+1. Get API keys (LiveKit, Gemini, Deepgram, Cartesia, Telnyx)
 2. Set up production databases (MongoDB Atlas, Redis Cloud)
 3. Deploy to cloud (AWS, GCP, Azure, or DigitalOcean)
 4. Configure domain with SSL
-5. Update Twilio webhooks to production URLs
+5. Update Telnyx webhooks to production URLs
 6. Test end-to-end with real calls
 7. Monitor queues and logs
 

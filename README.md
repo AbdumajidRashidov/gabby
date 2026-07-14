@@ -193,13 +193,13 @@ REDIS_URL=redis://redis:6379
 LIVEKIT_URL=wss://your-livekit-server.com
 LIVEKIT_API_KEY=your_api_key
 LIVEKIT_API_SECRET=your_api_secret
-LIVEKIT_SIP_TRUNK=your_sip_trunk_id
+LIVEKIT_SIP_TRUNK=your-project.sip.livekit.cloud  # SIP host only — no sip: prefix
 
 # Telnyx Configuration
 TELNYX_API_KEY=your-telnyx-api-key
 TELNYX_PUBLIC_KEY=your-telnyx-public-key-from-portal
 TELNYX_PHONE_NUMBER=+447700900123
-TELNYX_WEBHOOK_URL=https://your-domain.com/webhooks/telnyx
+TELNYX_WEBHOOK_URL=https://your-domain.com/webhooks/telnyx/voice
 
 LOG_LEVEL=info
 ```
@@ -525,15 +525,15 @@ Based on 1000 orders/month:
 | Service | Cost |
 |---------|------|
 | Telnyx Phone Number | ~£1 |
-| Telnyx Voice (10 min avg) | ~£100 |
-| Telnyx SMS (3 per order) | ~£15 |
+| Telnyx Voice (10 min avg) | £100-150 |
+| Telnyx SMS (3 per order) | £7.50 |
 | LiveKit Cloud | ~£50 |
 | Gemini API (Flash) | ~£5 |
 | Deepgram | ~£20 |
 | Cartesia TTS | ~£10 |
 | MongoDB Atlas (Shared) | £0 (free tier) |
 | Redis Cloud | £0 (free tier) |
-| **Total** | **~£200/month** |
+| **Total** | **~£110-160/month** |
 
 *Costs scale with call volume and duration*
 

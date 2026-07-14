@@ -76,19 +76,13 @@ Save the returned `apiKey`!
 2. Login with your shop's API key
 3. View real-time orders, analytics, and manage your menu
 
-### Step 4: Configure Twilio
+### Step 4: Configure Telnyx
 
-1. Log into Twilio Console
-2. Buy a UK phone number
-3. Create SIP Trunk in Elastic SIP Trunking
-4. Set Voice Webhook:
-   - URL: `https://your-domain.com/webhooks/voice`
-   - Method: POST
-5. Connect phone number to SIP trunk
+See the [Telnyx Setup Runbook](TELNYX_SETUP_RUNBOOK.md) for detailed, from-zero configuration instructions (Telnyx account, phone number, SIP connection, LiveKit SIP trunk, and webhooks).
 
 ### Step 5: Test It!
 
-Call your Twilio number. The AI agent should:
+Call your Telnyx number. The AI agent should:
 1. Answer with a greeting
 2. Take your pizza order
 3. Ask for delivery or collection
@@ -151,7 +145,7 @@ Check the queue dashboard to see the order being processed!
 1. Configure your printer in the shop settings
 2. Test SMS notifications
 3. Set up your production domain
-4. Configure Twilio webhooks to production URL
+4. Configure Telnyx webhooks to production URL
 5. Add more menu items
 6. Customize the agent's personality in `agent/prompts.py`
 
@@ -161,7 +155,7 @@ Before going live:
 - [ ] Set `NODE_ENV=production` in backend/.env
 - [ ] Use production databases (MongoDB Atlas, Redis Cloud)
 - [ ] Enable HTTPS on your domain
-- [ ] Update Twilio webhooks to production URLs
+- [ ] Update Telnyx webhooks to production URLs
 - [ ] Test with real phone calls
 - [ ] Monitor queue dashboard regularly
 

@@ -89,10 +89,11 @@ LIVEKIT_API_KEY=<your-api-key>
 LIVEKIT_API_SECRET=<your-api-secret>
 LIVEKIT_SIP_TRUNK=<your-sip-trunk-id>
 
-# Twilio
-TWILIO_ACCOUNT_SID=<your-account-sid>
-TWILIO_AUTH_TOKEN=<your-auth-token>
-TWILIO_PHONE_NUMBER=+1234567890
+# Telnyx
+TELNYX_API_KEY=<your-api-key>
+TELNYX_PUBLIC_KEY=<your-webhook-public-key>
+TELNYX_PHONE_NUMBER=+1234567890
+TELNYX_WEBHOOK_URL=https://your-domain.com/webhooks/telnyx/voice
 
 # AI Services
 GEMINI_API_KEY=<your-gemini-api-key>

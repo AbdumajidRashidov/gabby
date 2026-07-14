@@ -318,7 +318,7 @@ const handleCancel = async (orderId: string) => {
 
 - `backend/src/routes/orders.ts:440-550` - Cancellation endpoint
 - `backend/src/queues/sms.ts` - SMS notification handler
-- `backend/src/services/sms.ts` - Twilio integration
+- `backend/src/services/sms.ts` - Telnyx integration
 - `dashboard/src/api/orders.ts` - Frontend API client
 - `dashboard/src/hooks/useOrders.ts` - React Query hooks
 

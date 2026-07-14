@@ -20,7 +20,7 @@ Comprehensive guide to deploying the Pizza Order Voice Agent platform from scrat
 - [ ] Domain name (for production)
 - [ ] Server/VPS (DigitalOcean, AWS, GCP, etc.) OR Cloud platform account
 - [ ] LiveKit account (for voice functionality)
-- [ ] Twilio account (for phone integration)
+- [ ] Telnyx account (for phone integration)
 - [ ] Google AI (Gemini API)
 - [ ] Deepgram account (speech-to-text)
 - [ ] Cartesia account (text-to-speech)
@@ -159,7 +159,7 @@ Follow the [GitHub Secrets Guide](./GITHUB_SECRETS_GUIDE.md) to add all required
 - [ ] Database credentials (MONGO_ROOT_USERNAME, MONGO_ROOT_PASSWORD, REDIS_PASSWORD)
 - [ ] Backend secrets (JWT_SECRET)
 - [ ] LiveKit credentials
-- [ ] Twilio credentials
+- [ ] Telnyx credentials
 - [ ] AI service API keys
 - [ ] Deployment credentials (SSH or cloud provider)
 

@@ -8,13 +8,19 @@ Backend contract this runbook is built against (verified in code, not assumed):
   (mounted at `/webhooks` in `backend/src/index.ts:110`, routes defined in
   `backend/src/routes/webhooks.ts`).
 - On `call.initiated`, the backend pre-creates a LiveKit room named
-  `order-{callControlId}` **with metadata already set** (`webhooks.ts:76-91`),
+  `order-{callControlId}` **with metadata already set** (`webhooks.ts:87-102`),
   then transfers the live call to `sip:order-{callControlId}@{LIVEKIT_SIP_TRUNK}`
-  (`webhooks.ts:106,120-127`). The room must already exist by the time LiveKit's
-  SIP side routes the call into it — the dispatch rule in Section 1 must **join**
-  that room, not create a new one.
+  (the transferCall block in webhooks.ts). The room must already exist by the
+  time LiveKit's SIP side routes the call into it — the dispatch rule in
+  Section 1 must **join** that room, not create a new one.
+  **Room-naming contract:** the room name is not the raw `call_control_id` —
+  Telnyx ids look like `v3:AbC…`, and the colon is illegal in a SIP userinfo
+  part, so `roomNameForCall()` in `webhooks.ts` strips the id to
+  `[A-Za-z0-9_-]` before building `order-<sanitized-id>`. The same helper is
+  used for room creation, the SIP transfer URI, and the hangup-cleanup
+  `deleteRoom` call, so all three stay in sync.
 - The voice webhook looks the shop up with `Shop.findOne({ phone: to })`
-  (`webhooks.ts:35`), and `Shop.phone` is validated as `/^\+44\d{10}$/`
+  (`webhooks.ts:42`), and `Shop.phone` is validated as `/^\+44\d{10}$/`
   (`backend/src/models/Shop.ts:87-98`) — the Telnyx number must be stored on the
   shop in that exact `+44` form.
 - `TELNYX_PUBLIC_KEY` gates Ed25519 signature verification in
@@ -93,10 +99,10 @@ LiveKit CLI"*). It's shown on the Dashboard's **Telephony** page, or via
 `lk project list --json`.
 
    → `LIVEKIT_SIP_TRUNK` = the host only, e.g. `gabby-uk-abc123.sip.livekit.cloud`
-   — **no `sip:` prefix**. `webhooks.ts:120` builds the full URI itself
-   (`` `sip:${roomName}@${livekitSipTrunk}` ``); the shipped
-   `backend/.env.example` placeholder (`sip:your-trunk.sip.livekit.cloud`) is
-   wrong — copying it verbatim produces a malformed double-`sip:` URI.
+   — **no `sip:` prefix**. `webhooks.ts:131` builds the full URI itself
+   (`` `sip:${roomName}@${livekitSipTrunk}` ``); `backend/.env.example` ships
+   the corrected placeholder (`your-project.sip.livekit.cloud`, host only) —
+   adding a `sip:` prefix yourself produces a malformed double-`sip:` URI.
 
 ### 1.4 Create the dispatch rule (routes the call into the existing room)
 **Research finding (not a guess — pinned against current LiveKit docs):**
@@ -184,6 +190,10 @@ United Kingdom, Features: Voice + SMS → search, add to cart, purchase.
    verbatim (Section 4).
 
 ### 2.4 Call Control application (voice webhook)
+`<your-host>` below is provisional — for the local test in Section 5 it
+becomes your ngrok HTTPS host, and you'll come back to this application to
+update the webhook URL once ngrok is running.
+
 Portal → **Real-Time Communications → Call Control → Applications → Create
 Application.**
 - Name it (e.g. `gabby-voice`).
@@ -212,8 +222,9 @@ so Telnyx always uses this profile's webhook regardless of
 
 ### 2.6 SIP connection (FQDN) — the transfer leg
 This is the outbound leg Telnyx uses to actually deliver the SIP INVITE to
-LiveKit when the backend calls transfer (`webhooks.ts:120-127`, building
-`sip:order-<id>@{LIVEKIT_SIP_TRUNK}`). Per LiveKit's Telnyx quickstart
+LiveKit when the backend calls transfer (the transferCall block in
+webhooks.ts, building `sip:order-<sanitized-id>@{LIVEKIT_SIP_TRUNK}`). Per
+LiveKit's Telnyx quickstart
 (https://docs.livekit.io/sip/quickstarts/configuring-telnyx-trunk):
 1. **Real-Time Communications → Outbound Voice Profiles → Create Profile**
    (any name, e.g. `gabby-livekit-outbound`).
@@ -254,9 +265,22 @@ Fill in every var collected above. Two corrections vs. the shipped examples:
   (`mongodb`, `redis`) by the compose file itself; the `.env` values only
   matter if you run the backend outside Docker.
 
+**Two auth vars that aren't collected from any external provider above:**
+- `SUPER_ADMIN_API_KEY` (**backend/.env**) — generate a random 32+ character
+  secret yourself, e.g. `openssl rand -hex 32`. The backend's `authMiddleware`
+  (`backend/src/middleware/auth.ts`) 500s **every** authenticated route
+  (shop list/update/delete, order management, etc.) if this is unset — it's
+  not optional even for a local test.
+- `BACKEND_API_KEY` (**agent/.env**) — the Bearer token the Python agent sends
+  when it calls `GET /api/shops/:id` and `GET /api/shops` to fetch shop
+  config (`agent/config.py`, `agent/pizza_agent.py`). Set it to either the
+  shop's own `apiKey` (returned by `POST /api/shops` below — scoped to that
+  one shop) or the same value as `SUPER_ADMIN_API_KEY` (works for any shop,
+  useful when testing with multiple shops).
+
 **IMPORTANT:** the shop document's `phone` in Mongo must equal
 `TELNYX_PHONE_NUMBER` exactly, in `+44` E.164 form — the voice webhook looks
-shops up with `Shop.findOne({ phone: to })` (`webhooks.ts:35`), and there's no
+shops up with `Shop.findOne({ phone: to })` (`webhooks.ts:42`), and there's no
 fallback if it doesn't match (the caller gets "this number is not
 configured" and the call is hung up).
 
@@ -271,7 +295,8 @@ curl -X POST http://localhost:3000/api/shops \
     "ownerMobile": "+447900000000"
   }'
 ```
-Save the `apiKey` from the response — it's the dashboard login credential.
+Save the `apiKey` from the response — it's the dashboard login credential,
+and (per above) a valid value for `BACKEND_API_KEY` in `agent/.env`.
 Add menu items afterwards from the dashboard's Menu page (a shop with no menu
 can still answer and greet, but can't take an order).
 
@@ -279,7 +304,8 @@ can still answer and greet, but can't take an order).
 from a **project-root** `.env` file (Docker Compose's own variable
 substitution), not from `backend/.env` / `agent/.env` directly. For the local
 test in Section 5, also create a root-level `.env` with the same
-`LIVEKIT_*`, `TELNYX_*`, `GEMINI_API_KEY`, `DEEPGRAM_API_KEY`,
+`LIVEKIT_*`, `TELNYX_*`, `SUPER_ADMIN_API_KEY`, `BACKEND_API_KEY`,
+`GEMINI_API_KEY`, `DEEPGRAM_API_KEY`,
 `CARTESIA_API_KEY` values (e.g. `cat backend/.env agent/.env | sort -u > .env`,
 then dedupe), or `export` them in your shell before `docker compose up`.
 
@@ -333,4 +359,21 @@ then dedupe), or `export` them in your shell before `docker compose up`.
 4. Call again, modify the order → modification SMS arrives (new total).
 5. Cancel via the dashboard → cancellation SMS arrives.
 6. Hang up → `CallLog` status becomes `completed` and the LiveKit room is
-   deleted (`webhooks.ts:136-155`; both visible in backend logs).
+   deleted (`webhooks.ts:164-182`; both visible in backend logs).
+
+---
+
+## 7. Troubleshooting
+
+- **`"Telnyx webhook rejected"` in backend logs** — `TELNYX_PUBLIC_KEY`
+  doesn't match the number's Call Control application, or the ngrok
+  tunnel/webhook URL is stale (see Section 5, step 5).
+- **Caller hears dead air after the call is answered** — the agent worker is
+  down, or the transfer to LiveKit failed. Check the backend log for a
+  `"Failed to transfer call to LiveKit"` entry (logged by the transferCall
+  block in webhooks.ts when `transferResult.success` is false — the caller
+  should instead hear a "technical difficulties" message and the call should
+  be hung up after 5s in that case, so silence specifically points at the
+  agent side); then check the agent worker's liveness (`docker compose logs
+  -f agent` / process status) — a crashed or never-started worker leaves the
+  SIP participant sitting in the LiveKit room with no agent to greet it.

@@ -64,20 +64,24 @@ LIVEKIT_SIP_TRUNK
 # Get from: LiveKit Cloud dashboard → SIP Configuration
 ```
 
-#### Twilio Configuration
+#### Telnyx Configuration
 
 ```bash
-TWILIO_ACCOUNT_SID
-# Value: Your Twilio Account SID
-# Get from: Twilio Console → Account Info
+TELNYX_API_KEY
+# Value: Your Telnyx API key
+# Get from: Telnyx Portal → Account Settings → API Keys
 
-TWILIO_AUTH_TOKEN
-# Value: Your Twilio Auth Token
-# Get from: Twilio Console → Account Info
+TELNYX_PUBLIC_KEY
+# Value: Your Telnyx webhook signature public key (Ed25519)
+# Get from: Telnyx Portal → Account Settings → Public Key
 
-TWILIO_PHONE_NUMBER
+TELNYX_PHONE_NUMBER
 # Value: +1234567890 (E.164 format)
-# Get from: Twilio Console → Phone Numbers
+# Get from: Telnyx Portal → Numbers → My Numbers
+
+TELNYX_WEBHOOK_URL
+# Value: https://your-domain.com/webhooks/telnyx/voice
+# The per-call webhook override sent to Telnyx on answer/transfer
 ```
 
 #### AI Service API Keys
@@ -428,10 +432,11 @@ LIVEKIT_API_KEY=
 LIVEKIT_API_SECRET=
 LIVEKIT_SIP_TRUNK=
 
-# Twilio
-TWILIO_ACCOUNT_SID=
-TWILIO_AUTH_TOKEN=
-TWILIO_PHONE_NUMBER=
+# Telnyx
+TELNYX_API_KEY=
+TELNYX_PUBLIC_KEY=
+TELNYX_PHONE_NUMBER=
+TELNYX_WEBHOOK_URL=
 
 # AI Services
 GEMINI_API_KEY=

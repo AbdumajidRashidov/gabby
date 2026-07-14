@@ -1,3 +1,5 @@
+> **SUPERSEDED (2026-07-14):** kept for history only — parts of this document contradict the current implementation. Follow [docs/TELNYX_SETUP_RUNBOOK.md](../../docs/TELNYX_SETUP_RUNBOOK.md) instead.
+
 # 🚀 Telnyx Migration Guide
 ## Complete Guide to Migrating from Twilio to Telnyx
 
