@@ -13,6 +13,13 @@ const livekitApiKey = process.env.LIVEKIT_API_KEY || '';
 const livekitApiSecret = process.env.LIVEKIT_API_SECRET || '';
 const livekitSipTrunk = process.env.LIVEKIT_SIP_TRUNK || '';
 
+// Telnyx call_control_ids look like "v3:AbC…"; a colon is illegal in a SIP
+// userinfo part and would corrupt the callee→room mapping, so strip the id
+// to a SIP-safe character set when building room names.
+function roomNameForCall(callControlId: string): string {
+  return `order-${callControlId.replace(/[^A-Za-z0-9_-]/g, '')}`;
+}
+
 // POST /webhooks/telnyx/voice - Telnyx incoming call webhook
 router.post('/telnyx/voice', telnyxWebhookAuth, async (req: Request, res: Response): Promise<void> => {
   try {
@@ -38,6 +45,8 @@ router.post('/telnyx/voice', telnyxWebhookAuth, async (req: Request, res: Respon
         logger.warn('Shop not found for phone number', { phone: to });
 
         // Speak error message and hangup
+        await voiceProvider.answerCall({ callControlId });
+
         await voiceProvider.speak({
           callControlId,
           text: 'Sorry, this number is not configured. Please contact support.',
@@ -55,6 +64,8 @@ router.post('/telnyx/voice', telnyxWebhookAuth, async (req: Request, res: Respon
       // Check if shop is accepting orders
       if (!shop.settings.acceptingOrders) {
         logger.info('Shop not accepting orders', { shopId: shop._id });
+
+        await voiceProvider.answerCall({ callControlId });
 
         await voiceProvider.speak({
           callControlId,
@@ -74,7 +85,7 @@ router.post('/telnyx/voice', telnyxWebhookAuth, async (req: Request, res: Respon
       await voiceProvider.answerCall({ callControlId });
 
       // Create LiveKit room
-      const roomName = `order-${callControlId}`;
+      const roomName = roomNameForCall(callControlId);
       const roomService = new RoomServiceClient(livekitUrl, livekitApiKey, livekitApiSecret);
 
       try {
@@ -120,11 +131,28 @@ router.post('/telnyx/voice', telnyxWebhookAuth, async (req: Request, res: Respon
       const sipUri = `sip:${roomName}@${livekitSipTrunk}`;
 
       // Transfer call to LiveKit
-      await voiceProvider.transferCall({
+      const transferResult = await voiceProvider.transferCall({
         callControlId,
         sipUri,
         from: to,
       });
+
+      if (!transferResult.success) {
+        logger.error('Failed to transfer call to LiveKit', { callControlId, sipUri, error: transferResult.error });
+
+        await voiceProvider.speak({
+          callControlId,
+          text: 'Sorry, we are having technical difficulties. Please call back in a few minutes.',
+          language: 'en-GB',
+        });
+
+        setTimeout(async () => {
+          await voiceProvider.hangupCall({ callControlId });
+        }, 5000);
+
+        res.status(200).json({ message: 'Transfer failed, call terminated' });
+        return;
+      }
 
       logger.info('Call transferred to LiveKit', {
         callControlId,
@@ -143,7 +171,7 @@ router.post('/telnyx/voice', telnyxWebhookAuth, async (req: Request, res: Respon
       }
 
       // Clean up LiveKit room
-      const roomName = `order-${callControlId}`;
+      const roomName = roomNameForCall(callControlId);
       try {
         const roomService = new RoomServiceClient(livekitUrl, livekitApiKey, livekitApiSecret);
         await roomService.deleteRoom(roomName);
@@ -208,8 +236,7 @@ router.post('/telnyx/sms', telnyxWebhookAuth, async (req: Request, res: Response
     res.status(200).json({ message: 'Webhook received' });
   } catch (error) {
     logger.error('Telnyx SMS webhook error', { error });
-    // 200 so Telnyx does not retry: voice events are real-time and a retry
-    // seconds later is meaningless; failures are logged for investigation.
+    // 200 so Telnyx does not retry; failures are logged for investigation.
     res.status(200).json({ message: 'Event received (processing error logged)' });
   }
 });

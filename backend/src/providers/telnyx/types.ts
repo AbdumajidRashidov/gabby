@@ -142,7 +142,6 @@ export interface TelnyxSendSMSResponse {
 
 export interface TelnyxConfig {
   apiKey: string;
-  publicKey?: string; // For webhook signature verification
   phoneNumber: string;
   appId?: string;
   webhookUrl?: string;

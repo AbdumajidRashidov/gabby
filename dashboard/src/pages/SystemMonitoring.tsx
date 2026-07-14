@@ -158,7 +158,7 @@ export function SystemMonitoring() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Phone className="w-5 h-5 text-blue-600" />
-                <span className="text-sm font-medium">Twilio Integration</span>
+                <span className="text-sm font-medium">Telnyx Integration</span>
               </div>
               <div className="flex items-center gap-1 text-green-600">
                 <CheckCircle className="w-4 h-4" />

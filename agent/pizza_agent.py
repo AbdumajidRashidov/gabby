@@ -350,11 +350,19 @@ class PizzaOrderAgent(Agent):
 async def entrypoint(ctx: JobContext):
     """Main entry point for the LiveKit voice agent"""
 
+    # Connect first: room properties (including metadata) are only populated
+    # after JobContext.connect().
+    await ctx.connect()
+
     # Extract shop info from room metadata (backend sends a JSON string)
     metadata = {}
     if ctx.room.metadata:
         try:
-            metadata = json.loads(ctx.room.metadata)
+            parsed = json.loads(ctx.room.metadata)
+            if isinstance(parsed, dict):
+                metadata = parsed
+            else:
+                logger.warning("room_metadata_not_object", raw=ctx.room.metadata)
         except (json.JSONDecodeError, TypeError):
             logger.warning("invalid_room_metadata", raw=ctx.room.metadata)
 
@@ -458,6 +466,9 @@ async def entrypoint(ctx: JobContext):
             state_manager=state_manager,
             caller_phone=caller_phone
         )
+
+        # Wait for the SIP participant to join before starting (and greeting)
+        await ctx.wait_for_participant()
 
         await agent_session.start(
             agent=pizza_agent,

@@ -291,7 +291,6 @@ export function getTelnyxVoiceProvider(): TelnyxVoiceProvider {
   if (!telnyxVoiceProvider) {
     const config: TelnyxConfig = {
       apiKey: process.env.TELNYX_API_KEY || '',
-      publicKey: process.env.TELNYX_PUBLIC_KEY,
       phoneNumber: process.env.TELNYX_PHONE_NUMBER || '',
       webhookUrl: process.env.TELNYX_WEBHOOK_URL,
     };

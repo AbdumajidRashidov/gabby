@@ -171,7 +171,6 @@ export function getTelnyxSMSProvider(): TelnyxSMSProvider {
   if (!telnyxSMSProvider) {
     const config: TelnyxConfig = {
       apiKey: process.env.TELNYX_API_KEY || '',
-      publicKey: process.env.TELNYX_PUBLIC_KEY,
       phoneNumber: process.env.TELNYX_PHONE_NUMBER || '',
       webhookUrl: process.env.TELNYX_WEBHOOK_URL,
     };
