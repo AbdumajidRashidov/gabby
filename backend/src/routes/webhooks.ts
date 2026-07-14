@@ -4,6 +4,7 @@ import Shop from '../models/Shop';
 import CallLog from '../models/CallLog';
 import logger from '../utils/logger';
 import { getTelnyxVoiceProvider, TelnyxVoiceEventType, TelnyxCallWebhook, TelnyxSMSWebhook, TelnyxSMSEventType } from '../providers/telnyx';
+import { telnyxWebhookAuth } from '../middleware/telnyxWebhook';
 
 const router = Router();
 
@@ -13,7 +14,7 @@ const livekitApiSecret = process.env.LIVEKIT_API_SECRET || '';
 const livekitSipTrunk = process.env.LIVEKIT_SIP_TRUNK || '';
 
 // POST /webhooks/telnyx/voice - Telnyx incoming call webhook
-router.post('/telnyx/voice', async (req: Request, res: Response): Promise<void> => {
+router.post('/telnyx/voice', telnyxWebhookAuth, async (req: Request, res: Response): Promise<void> => {
   try {
     const webhook = req.body as TelnyxCallWebhook;
     const voiceProvider = getTelnyxVoiceProvider();
@@ -90,6 +91,19 @@ router.post('/telnyx/voice', async (req: Request, res: Response): Promise<void> 
         logger.info('LiveKit room created', { roomName, shopId: shop._id });
       } catch (error) {
         logger.error('Failed to create LiveKit room', { error, roomName });
+
+        await voiceProvider.speak({
+          callControlId,
+          text: 'Sorry, we are having technical difficulties. Please call back in a few minutes.',
+          language: 'en-GB',
+        });
+
+        setTimeout(async () => {
+          await voiceProvider.hangupCall({ callControlId });
+        }, 5000);
+
+        res.status(200).json({ message: 'Room creation failed, call terminated' });
+        return;
       }
 
       // Create call log
@@ -145,12 +159,14 @@ router.post('/telnyx/voice', async (req: Request, res: Response): Promise<void> 
     }
   } catch (error) {
     logger.error('Telnyx voice webhook error', { error });
-    res.status(500).json({ error: 'Internal server error' });
+    // 200 so Telnyx does not retry: voice events are real-time and a retry
+    // seconds later is meaningless; failures are logged for investigation.
+    res.status(200).json({ message: 'Event received (processing error logged)' });
   }
 });
 
 // POST /webhooks/telnyx/sms - Telnyx SMS webhook
-router.post('/telnyx/sms', async (req: Request, res: Response): Promise<void> => {
+router.post('/telnyx/sms', telnyxWebhookAuth, async (req: Request, res: Response): Promise<void> => {
   try {
     const webhook = req.body as TelnyxSMSWebhook;
     const { data } = webhook;
@@ -192,7 +208,9 @@ router.post('/telnyx/sms', async (req: Request, res: Response): Promise<void> =>
     res.status(200).json({ message: 'Webhook received' });
   } catch (error) {
     logger.error('Telnyx SMS webhook error', { error });
-    res.status(500).json({ error: 'Internal server error' });
+    // 200 so Telnyx does not retry: voice events are real-time and a retry
+    // seconds later is meaningless; failures are logged for investigation.
+    res.status(200).json({ message: 'Event received (processing error logged)' });
   }
 });
 

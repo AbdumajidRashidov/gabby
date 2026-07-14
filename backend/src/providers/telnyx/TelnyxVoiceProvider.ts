@@ -237,41 +237,6 @@ export class TelnyxVoiceProvider {
   }
 
   /**
-   * Verify webhook signature (for security)
-   */
-  verifyWebhookSignature(
-    payload: string,
-    signature: string,
-    timestamp: string
-  ): boolean {
-    if (!this.config.publicKey) {
-      logger.warn('Telnyx public key not configured, skipping signature verification');
-      return true;
-    }
-
-    try {
-      const crypto = require('crypto');
-      const signedPayload = `${timestamp}|${payload}`;
-
-      const expectedSignature = crypto
-        .createHmac('sha256', this.config.publicKey)
-        .update(signedPayload)
-        .digest('hex');
-
-      const isValid = signature === expectedSignature;
-
-      if (!isValid) {
-        logger.warn('Invalid Telnyx webhook signature');
-      }
-
-      return isValid;
-    } catch (error) {
-      logger.error('Error verifying Telnyx webhook signature', { error });
-      return false;
-    }
-  }
-
-  /**
    * Get call status
    */
   async getCallStatus(callControlId: string): Promise<{
