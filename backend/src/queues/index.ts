@@ -188,6 +188,20 @@ smsQueue.process('send-status-update', async (job) => {
   }
 });
 
+smsQueue.process('send-modification', async (job) => {
+  const { orderId, changes } = job.data;
+
+  logger.info('Sending modification SMS', { orderId, jobId: job.id });
+
+  try {
+    await SMSService.sendModification(orderId, changes);
+    return { orderId, status: 'sent' };
+  } catch (error) {
+    logger.error('SMS modification failed', { orderId, error });
+    throw error;
+  }
+});
+
 smsQueue.process('send-cancellation', async (job) => {
   const { orderId, reason } = job.data;
 

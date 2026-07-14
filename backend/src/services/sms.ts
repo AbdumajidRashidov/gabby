@@ -174,6 +174,48 @@ export class SMSService {
   }
 
   /**
+   * Send order modification notification to customer
+   */
+  static async sendModification(orderId: string, changes?: string): Promise<void> {
+    try {
+      const order = await Order.findById(orderId).populate('shopId');
+      if (!order) {
+        throw new Error('Order not found');
+      }
+
+      const shop = order.shopId as any;
+      let message = `${shop.name}: Your order #${order.orderNumber} has been updated.`;
+
+      if (changes) {
+        message += ` ${changes}.`;
+      }
+
+      message += ` New total: £${order.total.toFixed(2)}.`;
+
+      const smsProvider = getTelnyxSMSProvider();
+      const result = await smsProvider.sendSMS({
+        from: shop.phone,
+        to: order.customerPhone,
+        text: message,
+      });
+
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to send SMS');
+      }
+
+      logger.info('Modification SMS sent via Telnyx', {
+        orderId,
+        orderNumber: order.orderNumber,
+        to: order.customerPhone,
+        messageId: result.messageId,
+      });
+    } catch (error) {
+      logger.error('Failed to send modification SMS', { orderId, error });
+      throw error;
+    }
+  }
+
+  /**
    * Send cancellation notification
    */
   static async sendCancellation(orderId: string, reason?: string): Promise<void> {
