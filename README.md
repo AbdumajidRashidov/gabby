@@ -14,7 +14,7 @@ A production-ready AI voice agent system for UK pizza shops that handles incomin
 ### Voice Agent System
 - **AI Voice Agent**: Natural conversation using Google Gemini 2.5 Flash
 - **British English**: Deepgram STT and Cartesia TTS with UK voices
-- **Phone Integration**: Twilio SIP trunking for real phone calls
+- **Phone Integration**: Telnyx SIP trunking for real phone calls
 - **Address Validation**: UK postcode validation and delivery area checking
 - **Order Management**: Complete order lifecycle tracking
 - **Kitchen Integration**: ESC/POS printer support for order tickets
@@ -37,7 +37,7 @@ A production-ready AI voice agent system for UK pizza shops that handles incomin
 ```
 Call Flow:
 ┌─────────────┐      ┌──────────┐      ┌─────────────┐
-│   Customer  │─────▶│  Twilio  │─────▶│  LiveKit    │
+│   Customer  │─────▶│ Telnyx   │─────▶│  LiveKit    │
 │   (Phone)   │      │   SIP    │      │   Room      │
 └─────────────┘      └──────────┘      └─────────────┘
                                               │
@@ -56,7 +56,7 @@ Call Flow:
                     ┌─────────────────────────┼─────────────────────┐
                     ▼                         ▼                     ▼
               ┌──────────┐            ┌─────────────┐      ┌──────────┐
-              │ MongoDB  │            │    Redis    │      │  Twilio  │
+              │ MongoDB  │            │    Redis    │      │ Telnyx   │
               │ (Orders) │            │   (Queues)  │      │   SMS    │
               └──────────┘            └─────────────┘      └──────────┘
                                               │
@@ -98,7 +98,7 @@ pizza-order-agent/
 │   │   │   └── webhooks.ts
 │   │   ├── services/              # Business logic
 │   │   │   ├── printer.ts        # ESC/POS printing
-│   │   │   ├── sms.ts            # Twilio SMS
+│   │   │   ├── sms.ts            # Telnyx SMS
 │   │   │   └── postcode.ts       # UK postcode utils
 │   │   ├── queues/                # Bull queue workers
 │   │   │   └── index.ts
@@ -158,7 +158,7 @@ pizza-order-agent/
   - Google Gemini API
   - Deepgram API
   - Cartesia API
-  - Twilio Account (with phone number and SIP trunk)
+  - Telnyx Account (with phone number and SIP trunk)
 
 ## Quick Start
 
@@ -195,10 +195,11 @@ LIVEKIT_API_KEY=your_api_key
 LIVEKIT_API_SECRET=your_api_secret
 LIVEKIT_SIP_TRUNK=your_sip_trunk_id
 
-# Twilio
-TWILIO_ACCOUNT_SID=your_account_sid
-TWILIO_AUTH_TOKEN=your_auth_token
-TWILIO_PHONE_NUMBER=+44XXXXXXXXXX
+# Telnyx Configuration
+TELNYX_API_KEY=your-telnyx-api-key
+TELNYX_PUBLIC_KEY=your-telnyx-public-key-from-portal
+TELNYX_PHONE_NUMBER=+447700900123
+TELNYX_WEBHOOK_URL=https://your-domain.com/webhooks/telnyx
 
 LOG_LEVEL=info
 ```
@@ -291,14 +292,9 @@ curl -X POST http://localhost:3000/api/shops \
 
 Save the returned `apiKey` for authenticated requests.
 
-### 5. Configure Twilio
+### 5. Configure Telnyx
 
-1. **Buy a UK phone number** in Twilio Console
-2. **Create SIP Trunk** in Twilio → Elastic SIP Trunking
-3. **Configure Voice Webhook**:
-   - URL: `https://your-domain.com/webhooks/voice`
-   - Method: POST
-4. **Point your phone number** to the SIP trunk
+See [Telnyx Setup Runbook](docs/TELNYX_SETUP_RUNBOOK.md) for detailed configuration instructions.
 
 ### 6. Access the Dashboard
 
@@ -311,7 +307,7 @@ Login to the dashboard using your shop's API key.
 
 ### 7. Test the System
 
-Call your Twilio number and the AI agent should answer! View the order in real-time on the dashboard.
+Call your Telnyx number and the AI agent should answer! View the order in real-time on the dashboard.
 
 ## API Documentation
 
@@ -509,7 +505,7 @@ The agent uses these functions during conversation:
 - [ ] Configure backups for MongoDB
 - [ ] Set up log aggregation
 - [ ] Test printer connectivity
-- [ ] Verify Twilio webhooks are reachable
+- [ ] Verify Telnyx webhooks are reachable
 - [ ] Test SMS delivery to UK numbers
 
 ### Docker Production
@@ -528,9 +524,9 @@ Based on 1000 orders/month:
 
 | Service | Cost |
 |---------|------|
-| Twilio Phone Number | ~£1 |
-| Twilio Voice (10 min avg) | ~£100 |
-| Twilio SMS (3 per order) | ~£15 |
+| Telnyx Phone Number | ~£1 |
+| Telnyx Voice (10 min avg) | ~£100 |
+| Telnyx SMS (3 per order) | ~£15 |
 | LiveKit Cloud | ~£50 |
 | Gemini API (Flash) | ~£5 |
 | Deepgram | ~£20 |
@@ -551,13 +547,13 @@ Based on 1000 orders/month:
 
 ### Calls Not Coming Through
 
-- Verify Twilio webhook URL is publicly accessible
+- Verify Telnyx webhook URL is publicly accessible
 - Check webhook is set to POST
-- Review Twilio debugger logs
+- Review Telnyx webhook logs
 
 ### SMS Not Sending
 
-- Verify Twilio credentials
+- Verify Telnyx credentials
 - Check phone number is SMS-capable
 - Review SMS logs in backend
 
@@ -603,7 +599,7 @@ For issues, questions, or feature requests:
 
 **Built with**:
 - Voice Agent: LiveKit, Google Gemini, Deepgram, Cartesia, Python
-- Backend: Node.js, Express, MongoDB, Redis, Twilio
+- Backend: Node.js, Express, MongoDB, Redis, Telnyx
 - Dashboard: React, TypeScript, Vite, Tailwind CSS, TanStack Query
 
 **Designed for**: UK Pizza Shops

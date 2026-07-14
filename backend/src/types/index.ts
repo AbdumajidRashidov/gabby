@@ -42,14 +42,6 @@ export interface ValidatePostcodeRequest {
   shopId: string;
 }
 
-export interface TwilioVoiceWebhook {
-  CallSid: string;
-  From: string;
-  To: string;
-  CallStatus: string;
-  Direction: string;
-}
-
 export interface PrinterConfig {
   type: 'network' | 'usb';
   host?: string;

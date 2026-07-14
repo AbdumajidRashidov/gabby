@@ -79,9 +79,9 @@ Add these to your GitHub repository secrets (Settings > Secrets and variables > 
 - `LIVEKIT_URL` - LiveKit server URL
 - `LIVEKIT_API_KEY` - LiveKit API key
 - `LIVEKIT_API_SECRET` - LiveKit API secret
-- `TWILIO_ACCOUNT_SID` - Twilio account SID
-- `TWILIO_AUTH_TOKEN` - Twilio auth token
-- `TWILIO_PHONE_NUMBER` - Twilio phone number
+- `TELNYX_API_KEY` - Telnyx API key
+- `TELNYX_PUBLIC_KEY` - Telnyx webhook public key
+- `TELNYX_PHONE_NUMBER` - Telnyx phone number
 
 **Agent-specific**:
 - `GEMINI_API_KEY` - Google Gemini API key
